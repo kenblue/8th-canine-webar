@@ -1,177 +1,37 @@
-# WebAR Image Tracking
+# 8th Wall Canine AR Demo
 
-A minimal Image Tracking sample that runs on nothing but the MIT-licensed 8th Wall
-Engine. It renders a Three.js cube on top of a detected planar target.
+此目录基于 [TakashiYoshinaga/8thwall-template](https://github.com/TakashiYoshinaga/8thwall-template)，使用本地随项目提供的 MIT 版 8th Wall Engine 做图像追踪，并显示 `model.glb`。
 
-日本語版は [README.ja.md](README.ja.md) にあります。
+## 运行
 
-## About this repository
+双击 `启动AR服务器.cmd`。脚本会在一个可用的 localhost 端口启动静态服务器并自动打开浏览器。首次进入时允许摄像头权限，然后将镜头对准页面中的“打开识别图”。
 
-8th Wall released its engine under the MIT License in 2026, but some features,
-SLAM among them, remain proprietary and are shipped separately as a binary. This
-repository is a build that **avoids that non-MIT half entirely and gets Image
-Tracking working from MIT sources alone**.
+摄像头 API 只能在 `localhost` 或 HTTPS 下使用，因此不要直接双击 `index.html`。部署到手机时必须使用 HTTPS。
 
-- No Distributed Engine Binary, no `@8thwall/engine-binary`
-- The engine is not pulled from a CDN. Only the copy vendored in `external/xr/` is used
-- So the engine itself has zero external service dependencies (Three.js does come
-  from a CDN, so place it locally too if you need to run fully offline)
+结束时关闭服务器窗口并按 Ctrl+C，或双击 `关闭AR服务器.cmd`。
 
-### What works and what does not
+## 当前资源
 
-| Feature | Status |
-|---|---|
-| Image Target tracking | Works |
-| World Tracking / SLAM | Unavailable. Removed from the MIT sources; needs the non-MIT binary |
-| Face Effects / Sky Effects / recording | The code is in the engine, but the artifacts are not bundled (see below) |
-| VPS / Hand Tracking | Not even in the non-MIT binary |
+- `model.glb`：复制自 `../mindar-ar-demo/model.glb`。
+- `card.png`：原始宽幅识别图，复制自 MindAR demo。
+- `card-8thwall.png`：保留原图内容并补成 4:3 的 960×720 版本，用于当前 8th Wall 目标。
+- `image-targets/card.json` 及 `card_*`：由 8th Wall Image Target CLI 生成的追踪数据。
+- `external/xr/`：模板内置的 8th Wall Engine、许可证和第三方声明，请勿在发布时遗漏。
 
-Because there is no SLAM, `js/app.js` must pass
-`configure({disableWorldTracking: true})`.
+页面从 jsDelivr 加载 Three.js r128 和同版本 GLTFLoader；8th Wall Engine 与目标追踪代码均为本地文件。
 
-Face, Sky and Media Recorder can be enabled by copying the 9 missing files out of
-the same build's `bundle.zip` (`xr-face.js`, the `.tflite` models, the workers, and
-so on). No extra licensing obligations come with them.
+## 更换识别图
 
-## Quick start
+更换图片后必须重新生成追踪数据，因为 MindAR 的 `.mind` 文件和 8th Wall 的目标 JSON 不兼容。模型不需要重新训练。
 
-1. Serve the project root with any static HTTP server.
+1. 准备一张至少 640×480 的 4:3 横图；细节和对比越丰富，追踪越稳定。
+2. 双击 `生成识别图数据.cmd`。第一次运行会从 npm 安装官方 CLI 及 Windows 图像依赖。
+3. 按提示输入图片路径，选择 `flat`，选择默认裁剪或自定义横向 4:3 裁剪。
+4. 输出目录填 `image-targets`，目标名称填一个新名称，例如 `new-card`。
+5. 将 `js/app.js` 顶部的 `TARGET_JSON` 改成新 JSON 路径，并把 `index.html` 的“打开识别图”链接改成新图片。
 
-   ```bash
-   python3 -m http.server 8000
-   ```
+CLI 默认不覆盖同名文件。若要沿用 `card` 这个名称，请先备份并移走旧的 `image-targets/card*` 文件。
 
-2. Open `http://localhost:8000` on your computer.
+## 技术限制
 
-3. Once you grant camera access, print `image-targets/marker.png` or show it on
-   another screen and point the camera at it. A cube appears on top of it when the
-   target is recognized.
-
-### Trying it on a phone, and publishing
-
-The camera API requires a Secure Context. `localhost` is exempt and works over
-plain HTTP, but opening the page on a real phone needs HTTPS. There is no build
-step, so anywhere that can serve the repository as-is will work.
-
-- **GitHub Pages** — publish this repository directly. Pick the branch and the
-  root directory under Settings > Pages
-- **Netlify** — no build command; set the publish directory to the repository root
-  (`.`). Dragging and dropping the directory works too
-- **Your own server** — serve it statically with a certificate
-- **Quick device checks** — expose your local server over HTTPS with a tunnel such
-  as ngrok
-
-WebAssembly is inlined into the engine's JavaScript, so no `.wasm` MIME type
-configuration is needed. No special server setup at all.
-
-Note that serving `external/xr/` counts as redistribution. See
-[License notices when distributing](#license-notices-when-distributing) below.
-
-## Target images
-
-**The bundled image works as-is for testing.** The trained data
-(`image-targets/my-target.json` and its images) is included, so there is nothing to
-generate. Print `image-targets/marker.png` or display it on a monitor or tablet and
-point the camera at it.
-
-### Using your own image
-
-To track a different image, generate trained data with the Image Target CLI. Node.js
-is required (it uses `sharp` internally, so the first run fetches a native module).
-Run it from the project root.
-
-```bash
-npx @8thwall/image-target-cli@latest
-```
-
-That single command is all there is. It takes no flags or arguments; once it starts
-it asks the following, in order.
-
-| Prompt | What to enter |
-|---|---|
-| `Enter the path to the image file:` | Path to the source image |
-| `Select the image type:` | `flat` (default) / `cylinder` / `cone` |
-| `Use default crop? [Y/n]` | `Y` centers the crop automatically |
-| (if `n`) orientation, top, left, width | Orientation is landscape or portrait. Height is derived from a 4:3 ratio |
-| `Enter the output folder:` | Output directory. `image-targets` for this repository |
-| `Enter a name for the image target:` | Prefix for the output files. The bundled sample uses `my-target` |
-
-It writes a JSON file plus the original, cropped, thumbnail (263x350) and luminance
-(480x640) images.
-
-If files with the same name already exist it stops with
-`File already exists, overwrite is disabled`. Set the environment variable to
-overwrite them.
-
-```bash
-OVERWRITE_FILES=true npx @8thwall/image-target-cli@latest
-```
-
-`TARGET_JSON` in `js/app.js` points at `image-targets/my-target.json`, so change it
-if you generated your data under a different name. Serve the JSON and the images
-together, keeping their relative paths intact.
-
-## How the engine was built
-
-The artifacts in `external/xr/` were built from the MIT-licensed sources below.
-
-| | |
-|---|---|
-| Source | <https://github.com/8thwall/8thwall> |
-| Commit | `6b497e89cd68fe0ef564695a9bc38bd573d26de9` |
-| Bazel | `7.2.1` |
-| Config | `wasmreleasesimd` |
-| Target | `//reality/app/xr/js:bundle` |
-
-### Rebuilding
-
-```bash
-git clone https://github.com/8thwall/8thwall.git
-cd 8thwall
-git checkout 6b497e89cd68fe0ef564695a9bc38bd573d26de9
-python3 -m pip install -r requirements.txt
-npx --yes @bazel/bazelisk build --config=wasmreleasesimd //reality/app/xr/js:bundle
-```
-
-Take only `xr.js` and `xr-tracking.js` out of
-`bazel-bin/reality/app/xr/js/bundle.zip` and place them in `external/xr/` along with
-`resources/powered-by.svg` and `LICENSE` from the sources.
-
-### No local patches
-
-Nothing here is modified. Earlier revisions of this repository carried a patch,
-because upstream's `XrController.configure()` ignored the `disableWorldTracking`
-argument and that option is the only workable configuration on an engine without
-SLAM. That fix is now upstream
-([#263](https://github.com/8thwall/8thwall/pull/263)), so these artifacts are a
-plain build of the pinned commit.
-
-Build provenance and artifact hashes are recorded in `external/xr/BUILD-SOURCE.md`.
-
-### A note on chunk names
-
-`data-preload-chunks="slam"` in `index.html` is a chunk name kept for compatibility.
-What actually loads is the local `xr-tracking.js`, which is the Image Tracking
-implementation.
-
-## License notices when distributing
-
-When you serve `external/xr/`, always ship these two files alongside it. The bundles
-carry no copyright banner of their own, so these files are the only notice.
-
-- `external/xr/LICENSE` — the 8th Wall Engine itself (MIT)
-- `external/xr/THIRD-PARTY-NOTICES` — the 9 third-party components compiled into the
-  bundles
-
-One of those components, 51Degrees Renderer, is MPL-2.0. It is unmodified, so the
-only obligation is to state where the source can be obtained, and
-`THIRD-PARTY-NOTICES` already does that.
-
-The MIT License does not grant trademark rights, so if you display the "8th Wall"
-name or logo, check the guidelines at <https://8thwall.org/docs/open-source>.
-
-## Stack
-
-- 8th Wall Engine (MIT build, vendored in `external/xr/`)
-- Three.js r128 (CDN)
-- Vanilla JavaScript
+当前开源 MIT 构建支持图像目标追踪，不包含 World Tracking / SLAM。`js/app.js` 中的 `disableWorldTracking: true` 必须保留。

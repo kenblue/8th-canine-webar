@@ -1,1 +1,3 @@
 .DS_Store
+.image-target-tool/
+.8thwall-server.pid

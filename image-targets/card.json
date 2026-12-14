@@ -1,0 +1,23 @@
+{
+  "imagePath": "image-targets/card_luminance.png",
+  "metadata": null,
+  "name": "card",
+  "type": "PLANAR",
+  "properties": {
+    "top": 0,
+    "left": 0,
+    "width": 720,
+    "height": 960,
+    "isRotated": true,
+    "originalWidth": 720,
+    "originalHeight": 960
+  },
+  "resources": {
+    "originalImage": "card_original.png",
+    "croppedImage": "card_cropped.png",
+    "thumbnailImage": "card_thumbnail.png",
+    "luminanceImage": "card_luminance.png"
+  },
+  "created": 1797257845948,
+  "updated": 1797257845948
+}
