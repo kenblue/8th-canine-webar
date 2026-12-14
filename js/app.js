@@ -14,6 +14,8 @@ const POSE_SMOOTHING = {
   let targetAnchor = null
   let modelRoot = null
   let modelReady = false
+  let modelLoadPercent = 0
+  let cameraHasVideo = false
   let targetVisible = false
   let xrStarted = false
   let targetPose = null
@@ -31,6 +33,15 @@ const POSE_SMOOTHING = {
     console.error(error)
     setStatus(`错误：${message}`, 'error')
     retryButton.hidden = false
+  }
+
+  function showModelLoadingStatus() {
+    const context = targetVisible
+      ? '已识别图卡 · '
+      : cameraHasVideo
+        ? '摄像头已启动 · '
+        : ''
+    setStatus(`${context}正在加载模型… ${modelLoadPercent}%`, cameraHasVideo || targetVisible ? 'live' : 'pending')
   }
 
   function syncCanvasSize() {
@@ -66,7 +77,8 @@ const POSE_SMOOTHING = {
     // 沿用 MindAR demo 的默认摆放：X=-0.44、Z=0.41、缩放=0.5、Z 轴旋转=-90°。
     modelRoot.rotation.set(0, 0, -Math.PI / 2)
     targetVisible = true
-    setStatus(modelReady ? '已识别图卡 · 模型已显示' : '已识别图卡 · 正在加载模型…', 'live')
+    if (modelReady) setStatus('已识别图卡 · 模型已显示', 'live')
+    else showModelLoadingStatus()
   }
 
   function smoothTargetPose() {
@@ -94,6 +106,7 @@ const POSE_SMOOTHING = {
       return
     }
     const loader = new THREE.GLTFLoader()
+    showModelLoadingStatus()
     loader.load(
       MODEL_URL,
       (gltf) => {
@@ -108,10 +121,19 @@ const POSE_SMOOTHING = {
         if (translatedRoot) translatedRoot.position.x -= 2.5
         else model.position.x -= 2.5
         modelRoot.add(model)
+        modelLoadPercent = 100
         modelReady = true
-        setStatus(targetVisible ? '已识别图卡 · 模型已显示' : '摄像头已启动 · 请对准识别图', 'live')
+        if (targetVisible) setStatus('已识别图卡 · 模型已显示', 'live')
+        else if (cameraHasVideo) setStatus('摄像头已启动 · 请对准识别图', 'live')
+        else setStatus('模型已加载 · 正在启动摄像头…')
       },
-      undefined,
+      (progressEvent) => {
+        if (!progressEvent.total) return
+        const nextPercent = Math.min(99, Math.round(progressEvent.loaded / progressEvent.total * 100))
+        if (nextPercent === modelLoadPercent) return
+        modelLoadPercent = nextPercent
+        showModelLoadingStatus()
+      },
       (error) => showError(new Error(`模型加载失败：${error?.message || MODEL_URL}`))
     )
   }
@@ -155,7 +177,11 @@ const POSE_SMOOTHING = {
     onUpdate: smoothTargetPose,
     onCameraStatusChange: ({status, reason}) => {
       if (status === 'requesting') setStatus('请允许浏览器使用摄像头…')
-      else if (status === 'hasVideo') setStatus(modelReady ? '摄像头已启动 · 请对准识别图' : '摄像头已启动 · 正在加载模型…', 'live')
+      else if (status === 'hasVideo') {
+        cameraHasVideo = true
+        if (modelReady) setStatus('摄像头已启动 · 请对准识别图', 'live')
+        else showModelLoadingStatus()
+      }
       else if (status === 'failed') {
         const message = reason === 'DENY_CAMERA'
           ? '摄像头权限被拒绝，请在浏览器地址栏中允许后重试'
