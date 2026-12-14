@@ -1,5 +1,10 @@
 const TARGET_JSON = 'image-targets/card.json'
 const MODEL_URL = 'model.glb'
+const POSE_SMOOTHING = {
+  positionResponse: 14,
+  rotationResponse: 9,
+  scaleResponse: 12,
+}
 
 ;(function () {
   const canvas = document.getElementById('canvas')
@@ -11,6 +16,9 @@ const MODEL_URL = 'model.glb'
   let modelReady = false
   let targetVisible = false
   let xrStarted = false
+  let targetPose = null
+  let poseInitialized = false
+  let lastPoseFrameTime = 0
 
   function setStatus(message, state = 'pending') {
     statusEl.textContent = message
@@ -34,19 +42,50 @@ const MODEL_URL = 'model.glb'
   }
 
   function updateTarget(detail) {
-    if (!targetAnchor || !modelRoot) return
+    if (!targetAnchor || !modelRoot || !targetPose) return
     const {position, rotation, scale = 1, scaledWidth = 1, scaledHeight = 1} = detail
     const targetSize = Math.min(scaledWidth, scaledHeight)
-    targetAnchor.position.copy(position)
-    targetAnchor.quaternion.copy(rotation)
-    targetAnchor.scale.setScalar(scale)
+    targetPose.position.copy(position)
+    targetPose.quaternion.copy(rotation).normalize()
+    targetPose.scale = scale
+    targetPose.modelPosition.set(-0.44 * scaledWidth, 0, 0.41 * targetSize)
+    targetPose.modelScale = 0.5 * targetSize
+
+    // 首帧立即贴合，后续姿态则在每个渲染帧中连续插值。
+    if (!poseInitialized) {
+      targetAnchor.position.copy(targetPose.position)
+      targetAnchor.quaternion.copy(targetPose.quaternion)
+      targetAnchor.scale.setScalar(targetPose.scale)
+      modelRoot.position.copy(targetPose.modelPosition)
+      modelRoot.scale.setScalar(targetPose.modelScale)
+      poseInitialized = true
+      lastPoseFrameTime = performance.now()
+    }
+
     targetAnchor.visible = true
     // 沿用 MindAR demo 的默认摆放：X=-0.44、Z=0.41、缩放=0.5、Z 轴旋转=-90°。
-    modelRoot.position.set(-0.44 * scaledWidth, 0, 0.41 * targetSize)
     modelRoot.rotation.set(0, 0, -Math.PI / 2)
-    modelRoot.scale.setScalar(0.5 * targetSize)
     targetVisible = true
     setStatus(modelReady ? '已识别图卡 · 模型已显示' : '已识别图卡 · 正在加载模型…', 'live')
+  }
+
+  function smoothTargetPose() {
+    if (!targetVisible || !poseInitialized || !targetPose || !targetAnchor || !modelRoot) return
+
+    const now = performance.now()
+    const deltaSeconds = Math.min(Math.max((now - lastPoseFrameTime) / 1000, 1 / 240), 0.1)
+    lastPoseFrameTime = now
+    const positionAlpha = 1 - Math.exp(-POSE_SMOOTHING.positionResponse * deltaSeconds)
+    const rotationAlpha = 1 - Math.exp(-POSE_SMOOTHING.rotationResponse * deltaSeconds)
+    const scaleAlpha = 1 - Math.exp(-POSE_SMOOTHING.scaleResponse * deltaSeconds)
+
+    targetAnchor.position.lerp(targetPose.position, positionAlpha)
+    targetAnchor.quaternion.slerp(targetPose.quaternion, rotationAlpha)
+    const smoothedAnchorScale = THREE.MathUtils.lerp(targetAnchor.scale.x, targetPose.scale, scaleAlpha)
+    targetAnchor.scale.setScalar(smoothedAnchorScale)
+    modelRoot.position.lerp(targetPose.modelPosition, positionAlpha)
+    const smoothedModelScale = THREE.MathUtils.lerp(modelRoot.scale.x, targetPose.modelScale, scaleAlpha)
+    modelRoot.scale.setScalar(smoothedModelScale)
   }
 
   function loadModel() {
@@ -102,10 +141,18 @@ const MODEL_URL = 'model.glb'
       targetAnchor = new THREE.Group()
       targetAnchor.visible = false
       modelRoot = new THREE.Group()
+      targetPose = {
+        position: new THREE.Vector3(),
+        quaternion: new THREE.Quaternion(),
+        scale: 1,
+        modelPosition: new THREE.Vector3(),
+        modelScale: 1,
+      }
       targetAnchor.add(modelRoot)
       scene.add(targetAnchor)
       loadModel()
     },
+    onUpdate: smoothTargetPose,
     onCameraStatusChange: ({status, reason}) => {
       if (status === 'requesting') setStatus('请允许浏览器使用摄像头…')
       else if (status === 'hasVideo') setStatus(modelReady ? '摄像头已启动 · 请对准识别图' : '摄像头已启动 · 正在加载模型…', 'live')
@@ -127,6 +174,7 @@ const MODEL_URL = 'model.glb'
       {event: 'reality.imageupdated', process: ({detail}) => updateTarget(detail)},
       {event: 'reality.imagelost', process: () => {
         targetVisible = false
+        poseInitialized = false
         if (targetAnchor) targetAnchor.visible = false
         setStatus('识别图已离开画面 · 请重新对准', 'live')
       }},
