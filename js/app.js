@@ -5,6 +5,9 @@ const POSE_SMOOTHING = {
   rotationResponse: 9,
   scaleResponse: 12,
 }
+const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
+  x: -0.44, y: 0, z: 0.41, scale: 0.5, rx: 0, ry: 0, rz: -90,
+}
 
 ;(function () {
   const canvas = document.getElementById('canvas')
@@ -59,8 +62,12 @@ const POSE_SMOOTHING = {
     targetPose.position.copy(position)
     targetPose.quaternion.copy(rotation).normalize()
     targetPose.scale = scale
-    targetPose.modelPosition.set(-0.44 * scaledWidth, 0, 0.41 * targetSize)
-    targetPose.modelScale = 0.5 * targetSize
+    targetPose.modelPosition.set(
+      MODEL_PLACEMENT.x * scaledWidth,
+      MODEL_PLACEMENT.y * scaledHeight,
+      MODEL_PLACEMENT.z * targetSize
+    )
+    targetPose.modelScale = MODEL_PLACEMENT.scale * targetSize
 
     // 首帧立即贴合，后续姿态则在每个渲染帧中连续插值。
     if (!poseInitialized) {
@@ -74,8 +81,11 @@ const POSE_SMOOTHING = {
     }
 
     targetAnchor.visible = true
-    // 沿用 MindAR demo 的默认摆放：X=-0.44、Z=0.41、缩放=0.5、Z 轴旋转=-90°。
-    modelRoot.rotation.set(0, 0, -Math.PI / 2)
+    modelRoot.rotation.set(
+      THREE.MathUtils.degToRad(MODEL_PLACEMENT.rx),
+      THREE.MathUtils.degToRad(MODEL_PLACEMENT.ry),
+      THREE.MathUtils.degToRad(MODEL_PLACEMENT.rz)
+    )
     targetVisible = true
     if (modelReady) setStatus('已识别图卡 · 模型已显示', 'live')
     else showModelLoadingStatus()

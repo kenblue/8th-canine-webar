@@ -21,7 +21,9 @@
       .eyebrow { margin: 0 0 5px; color: #65efb5; font-size: 10px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
       h1 { margin: 0; font-size: 19px; letter-spacing: -.025em; }
       .hint { margin: 7px 0 12px; color: #b7c5d1; font-size: 12px; line-height: 1.5; }
-      .target-link { display: inline-flex; min-height: 40px; align-items: center; justify-content: center; padding: 0 14px; border-radius: 12px; color: #07131a; background: #65efb5; font-size: 13px; font-weight: 750; text-decoration: none; }
+      .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+      .target-link { display: inline-flex; min-height: 40px; align-items: center; justify-content: center; padding: 0 14px; border: 1px solid transparent; border-radius: 12px; color: #07131a; background: #65efb5; font-size: 13px; font-weight: 750; text-decoration: none; }
+      .target-link.secondary { border-color: #ffffff2b; color: #e8f0f7; background: #ffffff12; }
       [hidden] { display: none !important; }
       @media (max-width: 640px) { .panel { right: 14px; left: 14px; width: auto; } }
     </style>
@@ -37,12 +39,16 @@
       <p class="eyebrow">8th Wall Image Tracking</p>
       <h1>Canine AR</h1>
       <p class="hint">允许摄像头后，将镜头对准识别图。识别成功时会在图卡上显示与 MindAR demo 相同的模型。</p>
-      <a class="target-link" href="./card-8thwall.png" target="_blank" rel="noreferrer">打开识别图</a>
+      <div class="actions">
+        <a class="target-link secondary" href="./placement.html">模型设置</a>
+        <a class="target-link" href="./card-8thwall.png" target="_blank" rel="noreferrer">打开识别图</a>
+      </div>
     </section>
     <!-- “slam” 是兼容名称，实际加载本地的 xr-tracking.js 图像追踪模块。 -->
     <script src="external/xr/xr.js" async data-preload-chunks="slam"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+    <script src="js/placement-config.js"></script>
     <script src="js/app.js"></script>
   </body>
 </html>
