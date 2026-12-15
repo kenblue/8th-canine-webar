@@ -165,13 +165,14 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
   const imageTrackingModule = {
     name: 'canine-image-tracking',
     onStart: () => {
-      const {scene} = XR8.Threejs.xrScene()
-      scene.add(new THREE.HemisphereLight(0xffffff, 0x40515a, 1.25))
-      const keyLight = new THREE.DirectionalLight(0xffffff, 1.15)
-      keyLight.position.set(-1, 2, 3)
-      scene.add(keyLight)
+      const {scene, renderer} = XR8.Threejs.xrScene()
+      renderer.outputEncoding = THREE.sRGBEncoding
       targetAnchor = new THREE.Group()
       targetAnchor.visible = false
+      targetAnchor.add(new THREE.HemisphereLight(0xffffff, 0x24404b, 1.3))
+      const keyLight = new THREE.DirectionalLight(0xffffff, 1.35)
+      keyLight.position.set(-2, 3, 4)
+      targetAnchor.add(keyLight, keyLight.target)
       modelRoot = new THREE.Group()
       targetPose = {
         position: new THREE.Vector3(),
