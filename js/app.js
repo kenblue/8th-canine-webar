@@ -169,10 +169,8 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
       renderer.outputEncoding = THREE.sRGBEncoding
       targetAnchor = new THREE.Group()
       targetAnchor.visible = false
-      targetAnchor.add(new THREE.HemisphereLight(0xffffff, 0x24404b, 1.3))
-      const keyLight = new THREE.DirectionalLight(0xffffff, 1.35)
-      keyLight.position.set(-2, 3, 4)
-      targetAnchor.add(keyLight, keyLight.target)
+      // 贴图已烘焙阴影，只保留各方向强度一致的光，避免二次明暗和高光。
+      scene.add(new THREE.AmbientLight(0xffffff, 1.6))
       modelRoot = new THREE.Group()
       targetPose = {
         position: new THREE.Vector3(),

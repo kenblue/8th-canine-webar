@@ -31,10 +31,7 @@
   renderer.outputEncoding = THREE.sRGBEncoding
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(42, 1, 0.01, 100)
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x24404b, 1.3))
-  const keyLight = new THREE.DirectionalLight(0xffffff, 1.35)
-  keyLight.position.set(-2, 3, 4)
-  scene.add(keyLight)
+  scene.add(new THREE.AmbientLight(0xffffff, 1.6))
 
   const cardWidth = 4 / 3
   const cardTexture = new THREE.TextureLoader().load('card.png', (texture) => {
