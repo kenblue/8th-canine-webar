@@ -37,18 +37,27 @@
   scene.add(keyLight)
 
   const cardWidth = 4 / 3
-  const cardTexture = new THREE.TextureLoader().load('card-8thwall.png')
+  const cardTexture = new THREE.TextureLoader().load('card.png', (texture) => {
+    // 追踪图是 4:3 补边图；预览只显示原始卡片，宽度仍与追踪图坐标对齐。
+    const cardHeight = cardWidth * texture.image.height / texture.image.width
+    card.scale.set(cardWidth, cardHeight, 1)
+    border.scale.set(cardWidth, cardHeight, 1)
+    card.visible = true
+    border.visible = true
+  })
   cardTexture.encoding = THREE.sRGBEncoding
   const card = new THREE.Mesh(
-    new THREE.PlaneGeometry(cardWidth, 1),
+    new THREE.PlaneGeometry(1, 1),
     new THREE.MeshBasicMaterial({map: cardTexture, transparent: true, opacity: 0.72, side: THREE.DoubleSide})
   )
+  card.visible = false
   scene.add(card)
   const border = new THREE.LineSegments(
     new THREE.EdgesGeometry(card.geometry),
     new THREE.LineBasicMaterial({color: 0x65efb5})
   )
   border.position.z = 0.002
+  border.visible = false
   scene.add(border)
 
   const modelRoot = new THREE.Group()
