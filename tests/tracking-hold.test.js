@@ -75,6 +75,7 @@ async function main() {
   }
   const window = {
     XR8, THREE, isSecureContext: true, innerWidth: 640, innerHeight: 480,
+    CANINE_METALLIC_ENVIRONMENT: {create: () => ({texture: {}, dispose() {}}), apply() {}},
     addEventListener() {}, requestAnimationFrame() {}, location: {reload() {}},
   }
   const context = {window, document: {getElementById: id => elements[id]}, XR8, THREE,

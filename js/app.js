@@ -17,6 +17,7 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
   const retryButton = document.getElementById('retry')
   let targetAnchor = null
   let modelRoot = null
+  let metallicEnvironmentTarget = null
   let modelReady = false
   let modelMixer = null
   let lastModelFrameTime = 0
@@ -152,6 +153,7 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
           node.frustumCulled = false
           if (node.material) node.material.needsUpdate = true
         })
+        window.CANINE_METALLIC_ENVIRONMENT.apply(model, metallicEnvironmentTarget.texture)
         modelRoot.add(model)
         if (gltf.animations.length) {
           modelMixer = new THREE.AnimationMixer(model)
@@ -203,9 +205,11 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
     onStart: () => {
       const {scene, renderer} = XR8.Threejs.xrScene()
       renderer.outputEncoding = THREE.sRGBEncoding
+      metallicEnvironmentTarget?.dispose()
+      metallicEnvironmentTarget = window.CANINE_METALLIC_ENVIRONMENT.create(renderer)
       targetAnchor = new THREE.Group()
       targetAnchor.visible = false
-      // 贴图已烘焙阴影，只保留各方向强度一致的光，避免二次明暗和高光。
+      // 烘焙阴影区域继续使用均匀环境光；金属纹身另用柔和的环境反射。
       scene.add(new THREE.AmbientLight(0xffffff, 1.6))
       modelRoot = new THREE.Group()
       targetPose = {

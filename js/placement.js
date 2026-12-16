@@ -29,6 +29,7 @@
   const renderer = new THREE.WebGLRenderer({canvas, antialias: true, alpha: true})
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
   renderer.outputEncoding = THREE.sRGBEncoding
+  const metallicEnvironmentTarget = window.CANINE_METALLIC_ENVIRONMENT.create(renderer)
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(42, 1, 0.01, 100)
   scene.add(new THREE.AmbientLight(0xffffff, 1.6))
@@ -93,6 +94,7 @@
       model.traverse((node) => {
         if (node.isMesh) node.frustumCulled = false
       })
+      window.CANINE_METALLIC_ENVIRONMENT.apply(model, metallicEnvironmentTarget.texture)
       modelRoot.add(model)
       if (gltf.animations.length) {
         modelMixer = new THREE.AnimationMixer(model)

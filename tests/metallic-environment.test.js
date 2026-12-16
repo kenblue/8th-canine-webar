@@ -1,0 +1,48 @@
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const vm = require('node:vm')
+
+let sourceTexture
+class DataTexture {
+  constructor(pixels, width, height) {
+    Object.assign(this, {pixels, width, height})
+    sourceTexture = this
+  }
+  dispose() { this.disposed = true }
+}
+class PMREMGenerator {
+  fromEquirectangular(source) {
+    assert.equal(source, sourceTexture)
+    return {texture: {kind: 'soft environment'}}
+  }
+  dispose() { this.disposed = true }
+}
+
+const window = {}
+const THREE = {
+  DataTexture, PMREMGenerator,
+  RGBAFormat: 1, EquirectangularReflectionMapping: 2, sRGBEncoding: 3,
+}
+vm.runInNewContext(
+  fs.readFileSync(path.join(__dirname, '..', 'js', 'metallic-environment.js'), 'utf8'),
+  {window, THREE, Math, Uint8Array}
+)
+
+const target = window.CANINE_METALLIC_ENVIRONMENT.create({})
+assert.equal(sourceTexture.width, 128)
+assert.equal(sourceTexture.height, 64)
+const luminance = sourceTexture.pixels.filter((_, index) => index % 4 === 0)
+assert.ok(Math.min(...luminance) >= 199, 'environment fill should stay bright in all directions')
+assert.ok(Math.max(...luminance) > 230, 'environment should have soft highlights')
+assert.equal(sourceTexture.disposed, true)
+
+const tattoo = {isMeshStandardMaterial: true, metalnessMap: {}, needsUpdate: false}
+const fur = {isMeshStandardMaterial: true, metalnessMap: null, needsUpdate: false}
+const model = {traverse(callback) { callback({isMesh: true, material: [tattoo, fur]}) }}
+window.CANINE_METALLIC_ENVIRONMENT.apply(model, target.texture)
+assert.equal(tattoo.envMap, target.texture)
+assert.equal(tattoo.envMapIntensity, 1.35)
+assert.equal(tattoo.needsUpdate, true)
+assert.equal(fur.envMap, undefined)
+assert.equal(fur.needsUpdate, false)

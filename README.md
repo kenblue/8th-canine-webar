@@ -19,6 +19,7 @@
 ## 当前资源
 
 - `Masculine_Canine_CurrentPose_Breathing_20261216_232658.glb`：当前展示模型，播放内置的 `Breathing` 动画。
+- `js/metallic-environment.js`：为金属纹身提供柔和的环境反射，AR 页和设置页均使用；场景没有新增点光源或方向光源。
 - `laylingwolfmanwithtank.png`：当前识别图原图，供打印或在另一屏幕展示。
 - `image-targets/laylingwolfmanwithtank.json` 及 `laylingwolfmanwithtank_*`：由 8th Wall Image Target CLI 生成的追踪数据。默认追踪图像中央的 3:4 区域，设置页也预览这个区域。
 - `external/xr/`：模板内置的 8th Wall Engine、许可证和第三方声明，请勿在发布时遗漏。
