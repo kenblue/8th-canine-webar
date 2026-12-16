@@ -5,6 +5,7 @@ const POSE_SMOOTHING = {
   rotationResponse: 9,
   scaleResponse: 12,
 }
+const TARGET_LOSS_HOLD_MS = 1000
 const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
   x: -0.44, y: 0, z: 0.41, scale: 0.5, rx: 0, ry: 0, rz: -90,
 }
@@ -20,6 +21,7 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
   let modelLoadPercent = 0
   let cameraHasVideo = false
   let targetVisible = false
+  let targetLostAt = null
   let xrStarted = false
   let targetPose = null
   let poseInitialized = false
@@ -57,6 +59,13 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
 
   function updateTarget(detail) {
     if (!targetAnchor || !modelRoot || !targetPose) return
+    const now = performance.now()
+    // 短暂丢追后保留当前姿态，让恢复时从原位置平滑接到新姿态。
+    if (targetLostAt !== null) {
+      if (now - targetLostAt >= TARGET_LOSS_HOLD_MS) poseInitialized = false
+      targetLostAt = null
+      lastPoseFrameTime = now
+    }
     const {position, rotation, scale = 1, scaledWidth = 1, scaledHeight = 1} = detail
     const targetSize = Math.min(scaledWidth, scaledHeight)
     targetPose.position.copy(position)
@@ -77,7 +86,7 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
       modelRoot.position.copy(targetPose.modelPosition)
       modelRoot.scale.setScalar(targetPose.modelScale)
       poseInitialized = true
-      lastPoseFrameTime = performance.now()
+      lastPoseFrameTime = now
     }
 
     targetAnchor.visible = true
@@ -92,6 +101,12 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
   }
 
   function smoothTargetPose() {
+    if (targetLostAt !== null && performance.now() - targetLostAt >= TARGET_LOSS_HOLD_MS) {
+      targetLostAt = null
+      poseInitialized = false
+      if (targetAnchor) targetAnchor.visible = false
+      setStatus('识别图已离开画面 · 请重新对准', 'live')
+    }
     if (!targetVisible || !poseInitialized || !targetPose || !targetAnchor || !modelRoot) return
 
     const now = performance.now()
@@ -203,15 +218,15 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
     onException: showError,
     listeners: [
       {event: 'reality.imagescanning', process: () => {
-        if (!targetVisible) setStatus('摄像头已启动 · 请对准识别图', 'live')
+        if (!targetVisible && targetLostAt === null) setStatus('摄像头已启动 · 请对准识别图', 'live')
       }},
       {event: 'reality.imagefound', process: ({detail}) => updateTarget(detail)},
       {event: 'reality.imageupdated', process: ({detail}) => updateTarget(detail)},
       {event: 'reality.imagelost', process: () => {
+        if (!targetVisible) return
         targetVisible = false
-        poseInitialized = false
-        if (targetAnchor) targetAnchor.visible = false
-        setStatus('识别图已离开画面 · 请重新对准', 'live')
+        targetLostAt = performance.now()
+        setStatus('暂时丢失识别图 · 保留模型 1 秒', 'live')
       }},
     ],
   }
