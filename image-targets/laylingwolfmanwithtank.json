@@ -1,0 +1,23 @@
+{
+  "imagePath": "image-targets/laylingwolfmanwithtank_luminance.png",
+  "metadata": null,
+  "name": "laylingwolfmanwithtank",
+  "type": "PLANAR",
+  "properties": {
+    "left": 0,
+    "top": 163,
+    "width": 971,
+    "height": 1295,
+    "isRotated": false,
+    "originalWidth": 971,
+    "originalHeight": 1620
+  },
+  "resources": {
+    "originalImage": "laylingwolfmanwithtank_original.png",
+    "croppedImage": "laylingwolfmanwithtank_cropped.png",
+    "thumbnailImage": "laylingwolfmanwithtank_thumbnail.png",
+    "luminanceImage": "laylingwolfmanwithtank_luminance.png"
+  },
+  "created": 1797459987488,
+  "updated": 1797459987488
+}

@@ -1,4 +1,4 @@
-const TARGET_JSON = 'image-targets/laylingwolfman.json'
+const TARGET_JSON = 'image-targets/laylingwolfmanwithtank.json'
 const MODEL_URL = 'Masculine_Canine_CurrentPose_Breathing_20261216_232658.glb'
 const POSE_SMOOTHING = {
   positionResponse: 14,
