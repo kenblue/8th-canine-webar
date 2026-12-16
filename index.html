@@ -24,12 +24,22 @@
       .actions { display: flex; flex-wrap: wrap; gap: 8px; }
       .target-link { display: inline-flex; min-height: 40px; align-items: center; justify-content: center; padding: 0 14px; border: 1px solid transparent; border-radius: 12px; color: #07131a; background: #65efb5; font-size: 13px; font-weight: 750; text-decoration: none; }
       .target-link.secondary { border-color: #ffffff2b; color: #e8f0f7; background: #ffffff12; }
+      #hearts { position: fixed; inset: 0; z-index: 6; overflow: hidden; pointer-events: none; }
+      .heart { position: absolute; width: 24px; height: 24px; margin: -12px 0 0 -12px; color: #ff385c; font-size: 26px; line-height: 24px; text-align: center; text-shadow: 0 2px 8px #a9003d80; opacity: 0; will-change: transform, opacity; animation: heart-float var(--duration) ease-out forwards; }
+      @keyframes heart-float {
+        0% { opacity: 0; transform: translate3d(0, 0, 0) rotate(0deg) scale(.45); }
+        16% { opacity: 1; transform: translate3d(var(--dx-enter), var(--dy-enter), 0) rotate(0deg) scale(1); }
+        45% { opacity: 1; }
+        100% { opacity: 0; transform: translate3d(var(--dx), var(--dy), 0) rotate(var(--spin)) scale(.75); }
+      }
+      @media (prefers-reduced-motion: reduce) { .heart { --duration: 450ms !important; } }
       [hidden] { display: none !important; }
       @media (max-width: 640px) { .panel { right: 14px; left: 14px; width: auto; } }
     </style>
   </head>
   <body>
     <canvas id="canvas" aria-label="AR 摄像头画面"></canvas>
+    <div id="hearts" aria-hidden="true"></div>
     <div class="topbar" role="status" aria-live="polite">
       <span id="status-dot" class="dot"></span>
       <span id="status">正在加载 AR 引擎…</span>
@@ -50,5 +60,6 @@
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
     <script src="js/placement-config.js?v=3"></script>
     <script src="js/app.js?v=3"></script>
+    <script src="js/hearts.js?v=1"></script>
   </body>
 </html>
