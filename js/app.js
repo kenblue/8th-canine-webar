@@ -7,7 +7,7 @@ const POSE_SMOOTHING = {
 }
 const TARGET_LOSS_HOLD_MS = 1000
 const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
-  x: 0, y: -0.2, z: 0.41, scale: 0.5, rx: 0, ry: 0, rz: 0,
+  x: 0, y: 0.07, z: 0.41, scale: 0.85, rx: 0, ry: 0, rz: 0,
 }
 
 ;(function () {
