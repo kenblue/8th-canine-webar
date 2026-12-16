@@ -1,0 +1,23 @@
+{
+  "imagePath": "image-targets/laylingwolfman_luminance.png",
+  "metadata": null,
+  "name": "laylingwolfman",
+  "type": "PLANAR",
+  "properties": {
+    "left": 0,
+    "top": 162,
+    "width": 971,
+    "height": 1295,
+    "isRotated": false,
+    "originalWidth": 971,
+    "originalHeight": 1619
+  },
+  "resources": {
+    "originalImage": "laylingwolfman_original.png",
+    "croppedImage": "laylingwolfman_cropped.png",
+    "thumbnailImage": "laylingwolfman_thumbnail.png",
+    "luminanceImage": "laylingwolfman_luminance.png"
+  },
+  "created": 1797440565790,
+  "updated": 1797440565791
+}

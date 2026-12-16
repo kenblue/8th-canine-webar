@@ -1,14 +1,14 @@
 ;(function () {
   const defaults = Object.freeze({
-    x: -0.44,
-    y: 0,
+    x: 0,
+    y: -0.2,
     z: 0.41,
     scale: 0.5,
     rx: 0,
     ry: 0,
-    rz: -90,
+    rz: 0,
   })
-  const storageKey = '8th-canine-placement-v1'
+  const storageKey = '8th-canine-placement-v2'
 
   function sanitize(value) {
     const result = {}

@@ -1,6 +1,6 @@
 # 8th Wall Canine AR Demo
 
-此目录基于 [TakashiYoshinaga/8thwall-template](https://github.com/TakashiYoshinaga/8thwall-template)，使用本地随项目提供的 MIT 版 8th Wall Engine 做图像追踪，并显示 `model.glb`。
+此目录基于 [TakashiYoshinaga/8thwall-template](https://github.com/TakashiYoshinaga/8thwall-template)，使用本地随项目提供的 MIT 版 8th Wall Engine 做图像追踪，并显示 `Masculine_Canine_CurrentPose_Breathing_20261216_232658.glb`。
 
 ## 运行
 
@@ -14,14 +14,13 @@
 
 点击主页面右下角的“模型设置”进入二级页面。页面会同时显示识别卡片与模型，可以拖动空白区域旋转观察视角，并通过滑块调整模型相对卡片的 X/Y/Z 位置、大小和三个旋转轴。
 
-点击“保存并应用”后，设置保存在当前浏览器的 `localStorage` 中，返回 AR 页面即会生效。设置不会修改 `model.glb`，换设备、换浏览器或清理网站数据后需要重新设置。
+点击“保存并应用”后，设置保存在当前浏览器的 `localStorage` 中，返回 AR 页面即会生效。设置不会修改 GLB，换设备、换浏览器或清理网站数据后需要重新设置。
 
 ## 当前资源
 
-- `model.glb`：复制自 `../mindar-ar-demo/model.glb`。
-- `card.png`：原始宽幅识别图，复制自 MindAR demo。
-- `card-8thwall.png`：保留原图内容并补成 4:3 的 960×720 版本，用于当前 8th Wall 目标。
-- `image-targets/card.json` 及 `card_*`：由 8th Wall Image Target CLI 生成的追踪数据。
+- `Masculine_Canine_CurrentPose_Breathing_20261216_232658.glb`：当前展示模型，播放内置的 `Breathing` 动画。
+- `laylingwolfman.png`：当前识别图原图，供打印或在另一屏幕展示。
+- `image-targets/laylingwolfman.json` 及 `laylingwolfman_*`：由 8th Wall Image Target CLI 生成的追踪数据。默认追踪图像中央的 3:4 区域，设置页也预览这个区域。
 - `external/xr/`：模板内置的 8th Wall Engine、许可证和第三方声明，请勿在发布时遗漏。
 
 页面从 jsDelivr 加载 Three.js r128 和同版本 GLTFLoader；8th Wall Engine 与目标追踪代码均为本地文件。
@@ -30,13 +29,13 @@
 
 更换图片后必须重新生成追踪数据，因为 MindAR 的 `.mind` 文件和 8th Wall 的目标 JSON 不兼容。模型不需要重新训练。
 
-1. 准备一张至少 640×480 的 4:3 横图；细节和对比越丰富，追踪越稳定。
+1. 准备细节和对比丰富的图片；当前目标为竖版，工具默认裁剪中央的 3:4 区域。
 2. 双击 `生成识别图数据.cmd`。第一次运行会从 npm 安装官方 CLI 及 Windows 图像依赖。
-3. 按提示输入图片路径，选择 `flat`，选择默认裁剪或自定义横向 4:3 裁剪。
+3. 按提示输入图片路径，选择 `flat`，选择默认裁剪或自定义裁剪。
 4. 输出目录填 `image-targets`，目标名称填一个新名称，例如 `new-card`。
-5. 将 `js/app.js` 顶部的 `TARGET_JSON` 改成新 JSON 路径，并把 `index.html` 的“打开识别图”链接改成新图片。
+5. 将 `js/app.js` 顶部的 `TARGET_JSON` 改成新 JSON 路径，并把 `index.html` 的“打开识别图”链接和 `js/placement.js` 的预览图片改成新图片。
 
-CLI 默认不覆盖同名文件。若要沿用 `card` 这个名称，请先备份并移走旧的 `image-targets/card*` 文件。
+CLI 默认不覆盖同名文件。若要沿用已有名称，请先备份并移走对应的旧目标文件。
 
 ## 技术限制
 

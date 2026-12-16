@@ -33,14 +33,17 @@
   const camera = new THREE.PerspectiveCamera(42, 1, 0.01, 100)
   scene.add(new THREE.AmbientLight(0xffffff, 1.6))
 
-  const cardWidth = 4 / 3
-  const cardTexture = new THREE.TextureLoader().load('card.png', (texture) => {
-    // 追踪图是 4:3 补边图；预览只显示原始卡片，宽度仍与追踪图坐标对齐。
-    const cardHeight = cardWidth * texture.image.height / texture.image.width
+  // 预览使用识别工具实际裁剪的 3:4 区域，与追踪坐标保持一致。
+  const cardWidth = 3 / 4
+  const targetSize = cardWidth
+  let cardHeight = 1
+  const cardTexture = new THREE.TextureLoader().load('image-targets/laylingwolfman_cropped.png', (texture) => {
+    cardHeight = cardWidth * texture.image.height / texture.image.width
     card.scale.set(cardWidth, cardHeight, 1)
     border.scale.set(cardWidth, cardHeight, 1)
     card.visible = true
     border.visible = true
+    applyPlacement()
   })
   cardTexture.encoding = THREE.sRGBEncoding
   const card = new THREE.Mesh(
@@ -61,8 +64,8 @@
   scene.add(modelRoot)
 
   function applyPlacement() {
-    modelRoot.position.set(placement.x * cardWidth, placement.y, placement.z)
-    modelRoot.scale.setScalar(placement.scale)
+    modelRoot.position.set(placement.x * cardWidth, placement.y * cardHeight, placement.z * targetSize)
+    modelRoot.scale.setScalar(placement.scale * targetSize)
     modelRoot.rotation.set(
       THREE.MathUtils.degToRad(placement.rx),
       THREE.MathUtils.degToRad(placement.ry),
@@ -82,17 +85,19 @@
     })
   }
 
+  let modelMixer = null
   new THREE.GLTFLoader().load(
-    'model.glb',
+    'Masculine_Canine_CurrentPose_Breathing_20261216_232658.glb',
     (gltf) => {
       const model = gltf.scene
       model.traverse((node) => {
         if (node.isMesh) node.frustumCulled = false
       })
-      const translatedRoot = model.children.find((node) => Math.abs(node.position.x - 2.5) < 0.001)
-      if (translatedRoot) translatedRoot.position.x -= 2.5
-      else model.position.x -= 2.5
       modelRoot.add(model)
+      if (gltf.animations.length) {
+        modelMixer = new THREE.AnimationMixer(model)
+        modelMixer.clipAction(gltf.animations[0]).play()
+      }
       status.textContent = '模型加载完成'
     },
     (event) => {
@@ -105,6 +110,7 @@
     }
   )
 
+  const animationClock = new THREE.Clock()
   let orbit = {theta: 0, phi: 0.12, radius: 3.1}
   let drag = null
   function applyOrbit() {
@@ -164,5 +170,9 @@
   applyPlacement()
   applyOrbit()
   resize()
-  renderer.setAnimationLoop(() => renderer.render(scene, camera))
+  renderer.setAnimationLoop(() => {
+    const delta = animationClock.getDelta()
+    if (modelMixer) modelMixer.update(delta)
+    renderer.render(scene, camera)
+  })
 })()

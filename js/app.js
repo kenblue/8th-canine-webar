@@ -1,5 +1,5 @@
-const TARGET_JSON = 'image-targets/card.json'
-const MODEL_URL = 'model.glb'
+const TARGET_JSON = 'image-targets/laylingwolfman.json'
+const MODEL_URL = 'Masculine_Canine_CurrentPose_Breathing_20261216_232658.glb'
 const POSE_SMOOTHING = {
   positionResponse: 14,
   rotationResponse: 9,
@@ -7,7 +7,7 @@ const POSE_SMOOTHING = {
 }
 const TARGET_LOSS_HOLD_MS = 1000
 const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
-  x: -0.44, y: 0, z: 0.41, scale: 0.5, rx: 0, ry: 0, rz: -90,
+  x: 0, y: -0.2, z: 0.41, scale: 0.5, rx: 0, ry: 0, rz: 0,
 }
 
 ;(function () {
@@ -18,6 +18,8 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
   let targetAnchor = null
   let modelRoot = null
   let modelReady = false
+  let modelMixer = null
+  let lastModelFrameTime = 0
   let modelLoadPercent = 0
   let cameraHasVideo = false
   let targetVisible = false
@@ -101,7 +103,12 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
   }
 
   function smoothTargetPose() {
-    if (targetLostAt !== null && performance.now() - targetLostAt >= TARGET_LOSS_HOLD_MS) {
+    const frameTime = performance.now()
+    if (modelMixer) {
+      modelMixer.update(Math.min((frameTime - lastModelFrameTime) / 1000, 0.1))
+      lastModelFrameTime = frameTime
+    }
+    if (targetLostAt !== null && frameTime - targetLostAt >= TARGET_LOSS_HOLD_MS) {
       targetLostAt = null
       poseInitialized = false
       if (targetAnchor) targetAnchor.visible = false
@@ -109,7 +116,7 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
     }
     if (!targetVisible || !poseInitialized || !targetPose || !targetAnchor || !modelRoot) return
 
-    const now = performance.now()
+    const now = frameTime
     const deltaSeconds = Math.min(Math.max((now - lastPoseFrameTime) / 1000, 1 / 240), 0.1)
     lastPoseFrameTime = now
     const positionAlpha = 1 - Math.exp(-POSE_SMOOTHING.positionResponse * deltaSeconds)
@@ -141,11 +148,12 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
           node.frustumCulled = false
           if (node.material) node.material.needsUpdate = true
         })
-        // 原模型有一个 X=2.5 的根节点偏移；与 MindAR demo 使用相同的校正。
-        const translatedRoot = model.children.find((node) => Math.abs(node.position.x - 2.5) < 0.001)
-        if (translatedRoot) translatedRoot.position.x -= 2.5
-        else model.position.x -= 2.5
         modelRoot.add(model)
+        if (gltf.animations.length) {
+          modelMixer = new THREE.AnimationMixer(model)
+          modelMixer.clipAction(gltf.animations[0]).play()
+          lastModelFrameTime = performance.now()
+        }
         modelLoadPercent = 100
         modelReady = true
         if (targetVisible) setStatus('已识别图卡 · 模型已显示', 'live')
