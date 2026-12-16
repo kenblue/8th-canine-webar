@@ -102,12 +102,16 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
     else showModelLoadingStatus()
   }
 
-  function smoothTargetPose() {
+  function advanceModelAnimation() {
     const frameTime = performance.now()
     if (modelMixer) {
-      modelMixer.update(Math.min((frameTime - lastModelFrameTime) / 1000, 0.1))
+      modelMixer.update(Math.max(0, (frameTime - lastModelFrameTime) / 1000))
       lastModelFrameTime = frameTime
     }
+  }
+
+  function smoothTargetPose() {
+    const frameTime = performance.now()
     if (targetLostAt !== null && frameTime - targetLostAt >= TARGET_LOSS_HOLD_MS) {
       targetLostAt = null
       poseInitialized = false
@@ -185,6 +189,15 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
     },
   }
 
+  // 动画与姿态插值在每次实际渲染前更新，避免追踪处理降频时动画也降速。
+  const renderUpdateModule = {
+    name: 'canine-render-update',
+    onRender: () => {
+      advanceModelAnimation()
+      smoothTargetPose()
+    },
+  }
+
   const imageTrackingModule = {
     name: 'canine-image-tracking',
     onStart: () => {
@@ -206,7 +219,6 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
       scene.add(targetAnchor)
       loadModel()
     },
-    onUpdate: smoothTargetPose,
     onCameraStatusChange: ({status, reason}) => {
       if (status === 'requesting') setStatus('请允许浏览器使用摄像头…')
       else if (status === 'hasVideo') {
@@ -253,6 +265,7 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
       XR8.addCameraPipelineModules([
         fullWindowCanvasModule,
         XR8.GlTextureRenderer.pipelineModule(),
+        renderUpdateModule,
         XR8.Threejs.pipelineModule(),
         XR8.XrController.pipelineModule(),
         imageTrackingModule,

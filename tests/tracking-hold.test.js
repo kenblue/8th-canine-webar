@@ -31,11 +31,17 @@ class Group {
     this.children = []
   }
   add(child) { this.children.push(child) }
+  traverse(callback) {
+    callback(this)
+    for (const child of this.children) child.traverse?.(callback)
+  }
 }
 
 async function main() {
   let time = 0
   let trackingModule
+  let renderModule
+  let animationTime = 0
   const scene = new Group()
   const status = {textContent: ''}
   const elements = {
@@ -47,16 +53,24 @@ async function main() {
   const THREE = {
     Group, Vector3: Vector, Quaternion,
     AmbientLight: class {},
-    GLTFLoader: class {load() {}},
+    GLTFLoader: class {load(_url, onLoad) { onLoad({scene: new Group(), animations: [{name: 'Breathing'}]}) }},
+    AnimationMixer: class {
+      clipAction(clip) { assert.equal(clip.name, 'Breathing'); return {play() {}} }
+      update(delta) { animationTime += delta }
+    },
     sRGBEncoding: 1,
     MathUtils: {lerp: (a, b, t) => a + (b - a) * t, degToRad: v => v * Math.PI / 180},
   }
   const XR8 = {
-    Threejs: {xrScene: () => ({scene, renderer: {}}), pipelineModule: () => ({})},
+    Threejs: {xrScene: () => ({scene, renderer: {}}), pipelineModule: () => ({name: 'threejsrenderer'})},
     GlTextureRenderer: {pipelineModule: () => ({})},
     XrController: {configure() {}, pipelineModule: () => ({})},
     XrConfig: {device: () => ({ANY: 'any'})},
-    addCameraPipelineModules(modules) { trackingModule = modules.find(m => m.name === 'canine-image-tracking') },
+    addCameraPipelineModules(modules) {
+      trackingModule = modules.find(m => m.name === 'canine-image-tracking')
+      renderModule = modules.find(m => m.name === 'canine-render-update')
+      assert.ok(modules.indexOf(renderModule) < modules.findIndex(m => m.name === 'threejsrenderer'))
+    },
     run() { trackingModule.onStart() },
   }
   const window = {
@@ -70,6 +84,7 @@ async function main() {
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8'), context)
   await new Promise(resolve => setImmediate(resolve))
   assert.ok(trackingModule, 'tracking module should start')
+  assert.ok(renderModule, 'render update module should start')
   const anchor = scene.children.find(child => child instanceof Group)
   const event = x => ({detail: {position: {x, y: 0, z: 0}, rotation: {x: 0, y: 0, z: 0, w: 1}, scaledWidth: 1, scaledHeight: 1}})
   const emit = (name, data) => trackingModule.listeners.find(l => l.event === name).process(data)
@@ -78,29 +93,30 @@ async function main() {
   assert.equal(anchor.visible, true)
   time = 20
   emit('reality.imageupdated', event(10))
-  trackingModule.onUpdate()
+  renderModule.onRender()
   const beforeLoss = anchor.position.x
   time = 30
   emit('reality.imagelost')
   time = 500
-  trackingModule.onUpdate()
+  renderModule.onRender()
+  assert.ok(Math.abs(animationTime - 0.5) < 1e-6, 'Breathing should advance by real elapsed time during tracking loss')
   assert.equal(anchor.visible, true, 'model should remain visible during the hold')
   assert.equal(anchor.position.x, beforeLoss, 'pose should freeze during loss')
   time = 600
   emit('reality.imagefound', event(20))
   assert.equal(anchor.position.x, beforeLoss, 'reacquisition should not snap')
   time = 616
-  trackingModule.onUpdate()
+  renderModule.onRender()
   assert.ok(anchor.position.x > beforeLoss && anchor.position.x < 20, 'reacquisition should interpolate')
   time = 700
   emit('reality.imagelost')
   time = 800
   emit('reality.imagelost')
   time = 1699
-  trackingModule.onUpdate()
+  renderModule.onRender()
   assert.equal(anchor.visible, true)
   time = 1700
-  trackingModule.onUpdate()
+  renderModule.onRender()
   assert.equal(anchor.visible, false, 'model should disappear after one second')
   time = 1800
   emit('reality.imagefound', event(30))
