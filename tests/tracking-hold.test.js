@@ -42,6 +42,16 @@ async function main() {
   let trackingModule
   let renderModule
   let animationTime = 0
+  const breathingClip = {
+    name: 'Breathing',
+    tracks: [
+      {name: 'Body.morphTargetInfluences', values: new Float32Array([0, 1, 0])},
+      {name: 'Hips.position', values: new Float32Array([0, 1, 0])},
+    ],
+    clone() {
+      return {...this, tracks: this.tracks.map(track => ({...track, values: track.values.slice()}))}
+    },
+  }
   const scene = new Group()
   const status = {textContent: ''}
   const elements = {
@@ -53,9 +63,15 @@ async function main() {
   const THREE = {
     Group, Vector3: Vector, Quaternion,
     AmbientLight: class {},
-    GLTFLoader: class {load(_url, onLoad) { onLoad({scene: new Group(), animations: [{name: 'Breathing'}]}) }},
+    GLTFLoader: class {load(_url, onLoad) { onLoad({scene: new Group(), animations: [breathingClip]}) }},
     AnimationMixer: class {
-      clipAction(clip) { assert.equal(clip.name, 'Breathing'); return {play() {}} }
+      clipAction(clip) {
+        assert.equal(clip.name, 'Breathing')
+        assert.equal(clip.tracks[0].values[1], 6, 'breathing morph should be visible in AR')
+        assert.equal(clip.tracks[1].values[1], 1, 'position tracks should retain their authored values')
+        assert.equal(breathingClip.tracks[0].values[1], 1, 'source clip should remain unchanged')
+        return {play() {}}
+      }
       update(delta) { animationTime += delta }
     },
     sRGBEncoding: 1,
@@ -81,6 +97,7 @@ async function main() {
     navigator: {mediaDevices: {getUserMedia() {}}},
     fetch: async () => ({ok: true, json: async () => ({})}),
     performance: {now: () => time}, console}
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'model-animation.js'), 'utf8'), context)
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8'), context)
   await new Promise(resolve => setImmediate(resolve))
   assert.ok(trackingModule, 'tracking module should start')

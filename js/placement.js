@@ -94,10 +94,7 @@
         if (node.isMesh) node.frustumCulled = false
       })
       modelRoot.add(model)
-      if (gltf.animations.length) {
-        modelMixer = new THREE.AnimationMixer(model)
-        modelMixer.clipAction(gltf.animations[0]).play()
-      }
+      modelMixer = window.CANINE_MODEL_ANIMATION.start(gltf, model)
       status.textContent = '模型加载完成'
     },
     (event) => {

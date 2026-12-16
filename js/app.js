@@ -153,11 +153,8 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
           if (node.material) node.material.needsUpdate = true
         })
         modelRoot.add(model)
-        if (gltf.animations.length) {
-          modelMixer = new THREE.AnimationMixer(model)
-          modelMixer.clipAction(gltf.animations[0]).play()
-          lastModelFrameTime = performance.now()
-        }
+        modelMixer = window.CANINE_MODEL_ANIMATION.start(gltf, model)
+        if (modelMixer) lastModelFrameTime = performance.now()
         modelLoadPercent = 100
         modelReady = true
         if (targetVisible) setStatus('已识别图卡 · 模型已显示', 'live')
