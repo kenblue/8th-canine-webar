@@ -26,6 +26,10 @@
       #status { min-width: 0; flex: 1; color: #e8f0f7; font-size: 13px; line-height: 1.35; }
       #retry { min-height: 34px; padding: 0 12px; border: 0; border-radius: 10px; color: #07131a; background: #65efb5; font: inherit; font-size: 12px; font-weight: 750; cursor: pointer; }
       .panel { position: fixed; z-index: 4; right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); width: min(330px, calc(100% - 28px)); padding: 15px; border: 1px solid #ffffff20; border-radius: 18px; background: #0b1720d9; box-shadow: 0 14px 42px #0008; backdrop-filter: blur(16px); }
+      .topbar, .panel { visibility: hidden; opacity: 0; pointer-events: none; transition: opacity 180ms ease, visibility 180ms ease; }
+      body.ui-visible .topbar, body.ui-visible .panel { visibility: visible; opacity: 1; pointer-events: auto; }
+      #settings-gear { position: fixed; z-index: 7; right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); display: grid; width: 42px; height: 42px; place-items: center; padding: 0; border: 1px solid #ffffff42; border-radius: 50%; color: #fff; background: #0b1720ad; box-shadow: 0 4px 16px #0005; backdrop-filter: blur(8px); cursor: pointer; touch-action: manipulation; }
+      #settings-gear svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
       .eyebrow { margin: 0 0 5px; color: #65efb5; font-size: 10px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
       h1 { margin: 0; font-size: 19px; letter-spacing: -.025em; }
       .hint { margin: 7px 0 12px; color: #b7c5d1; font-size: 12px; line-height: 1.5; }
@@ -52,12 +56,15 @@
     </div>
     <canvas id="canvas" aria-label="AR 摄像头画面"></canvas>
     <div id="hearts" aria-hidden="true"></div>
+    <button id="settings-gear" type="button" aria-label="切换界面，连续点击十次" aria-expanded="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 2.8h3.4l.5 2.1c.6.2 1.1.5 1.6.9l2-.8 2.4 2.4-.8 2c.4.5.7 1 .9 1.6l2.1.5v3.4l-2.1.5c-.2.6-.5 1.1-.9 1.6l.8 2-2.4 2.4-2-.8c-.5.4-1 .7-1.6.9l-.5 2.1h-3.4l-.5-2.1c-.6-.2-1.1-.5-1.6-.9l-2 .8-2.4-2.4.8-2c-.4-.5-.7-1-.9-1.6l-2.1-.5v-3.4l2.1-.5c.2-.6.5-1.1.9-1.6l-.8-2L6.2 5l2 .8c.5-.4 1-.7 1.6-.9z"/><circle cx="12" cy="12" r="3"/></svg>
+    </button>
     <div class="topbar" role="status" aria-live="polite">
       <span id="status-dot" class="dot"></span>
       <span id="status">正在加载 AR 引擎…</span>
       <button id="retry" type="button" hidden>重试</button>
     </div>
-    <section class="panel" aria-label="使用说明">
+    <section id="info-panel" class="panel" aria-label="使用说明">
       <p class="eyebrow">8th Wall Image Tracking</p>
       <h1>Canine AR</h1>
       <p class="hint">允许摄像头后，将镜头对准识别图。识别成功时会在图卡上显示新模型。</p>
@@ -74,5 +81,6 @@
     <script src="js/metallic-environment.js?v=3"></script>
     <script src="js/app.js?v=8"></script>
     <script src="js/hearts.js?v=1"></script>
+    <script src="js/ui-toggle.js?v=1"></script>
   </body>
 </html>
