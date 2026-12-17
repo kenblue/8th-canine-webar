@@ -10,6 +10,14 @@
       :root { color-scheme: dark; font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
       * { box-sizing: border-box; }
       html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #000; }
+      #preloader { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; overflow: hidden; color: #000; background: #fff; }
+      #load-percent { position: relative; z-index: 1; font-size: clamp(64px, 18vw, 132px); font-weight: 900; line-height: 1; letter-spacing: -.07em; font-variant-numeric: tabular-nums; transform-origin: center; white-space: nowrap; }
+      #load-error { position: absolute; right: 24px; bottom: max(32px, env(safe-area-inset-bottom)); left: 24px; z-index: 2; text-align: center; font-size: 15px; line-height: 1.5; }
+      #load-retry { margin-top: 16px; padding: 10px 24px; border: 2px solid #000; border-radius: 8px; color: #000; background: #fff; font: inherit; font-weight: 700; }
+      #preloader.entering { animation: loader-cover 1.4s ease-in forwards; }
+      #preloader.entering #load-percent { animation: loader-zoom 1s cubic-bezier(.65, 0, .35, 1) forwards; }
+      @keyframes loader-zoom { to { transform: scale(70); } }
+      @keyframes loader-cover { 0%, 38% { background: #fff; opacity: 1; } 72% { background: #000; opacity: 1; } 100% { background: #000; opacity: 0; } }
       #canvas { position: fixed; inset: 0; z-index: 0; display: block; width: 100vw; height: 100dvh; background: #000; touch-action: none; }
       .topbar { position: fixed; z-index: 5; top: max(14px, env(safe-area-inset-top)); left: 50%; display: flex; width: min(calc(100% - 28px), 560px); align-items: center; gap: 10px; padding: 10px 12px; transform: translateX(-50%); border: 1px solid #ffffff24; border-radius: 16px; background: #0b1720d9; box-shadow: 0 12px 36px #0007; backdrop-filter: blur(16px); }
       .dot { width: 9px; height: 9px; flex: 0 0 auto; border-radius: 50%; background: #ffbf52; box-shadow: 0 0 14px #ffbf5280; }
@@ -32,12 +40,16 @@
         45% { opacity: 1; }
         100% { opacity: 0; transform: translate3d(var(--dx), var(--dy), 0) rotate(var(--spin)) scale(.75); }
       }
-      @media (prefers-reduced-motion: reduce) { .heart { --duration: 450ms !important; } }
+      @media (prefers-reduced-motion: reduce) { .heart { --duration: 450ms !important; } #preloader.entering, #preloader.entering #load-percent { animation-duration: 1ms; } }
       [hidden] { display: none !important; }
       @media (max-width: 640px) { .panel { right: 14px; left: 14px; width: auto; } }
     </style>
   </head>
   <body>
+    <div id="preloader" role="status" aria-live="polite" aria-label="正在加载 AR">
+      <div id="load-percent">0%</div>
+      <div id="load-error" hidden><span id="load-error-text"></span><br /><button id="load-retry" type="button">重试</button></div>
+    </div>
     <canvas id="canvas" aria-label="AR 摄像头画面"></canvas>
     <div id="hearts" aria-hidden="true"></div>
     <div class="topbar" role="status" aria-live="polite">
@@ -60,7 +72,7 @@
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
     <script src="js/placement-config.js?v=3"></script>
     <script src="js/metallic-environment.js?v=3"></script>
-    <script src="js/app.js?v=7"></script>
+    <script src="js/app.js?v=8"></script>
     <script src="js/hearts.js?v=1"></script>
   </body>
 </html>

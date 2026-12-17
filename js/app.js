@@ -15,6 +15,11 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
   const statusEl = document.getElementById('status')
   const statusDot = document.getElementById('status-dot')
   const retryButton = document.getElementById('retry')
+  const preloader = document.getElementById('preloader')
+  const loadPercentEl = document.getElementById('load-percent')
+  const loadErrorEl = document.getElementById('load-error')
+  const loadErrorTextEl = document.getElementById('load-error-text')
+  const loadRetryButton = document.getElementById('load-retry')
   let targetAnchor = null
   let modelRoot = null
   let metallicEnvironmentTarget = null
@@ -22,6 +27,12 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
   let modelMixer = null
   let lastModelFrameTime = 0
   let modelLoadPercent = 0
+  let preloadedGltf = null
+  let targetDataReady = false
+  let engineReady = false
+  let sceneReady = false
+  let enteringAr = false
+  let renderedVideoFrames = 0
   let cameraHasVideo = false
   let targetVisible = false
   let targetLostAt = null
@@ -41,15 +52,33 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
     console.error(error)
     setStatus(`错误：${message}`, 'error')
     retryButton.hidden = false
+    if (!preloader.hidden) {
+      loadErrorTextEl.textContent = message
+      loadErrorEl.hidden = false
+    }
   }
 
-  function showModelLoadingStatus() {
-    const context = targetVisible
-      ? '已识别图卡 · '
-      : cameraHasVideo
-        ? '摄像头已启动 · '
-        : ''
-    setStatus(`${context}正在加载模型… ${modelLoadPercent}%`, cameraHasVideo || targetVisible ? 'live' : 'pending')
+  function updateLoadingProgress() {
+    if (preloader.hidden || enteringAr) return
+    const percent = Math.min(100, Math.floor(
+      (targetDataReady ? 10 : 0) +
+      (engineReady ? 10 : 0) +
+      modelLoadPercent * .7 +
+      (sceneReady ? 5 : 0) +
+      (cameraHasVideo ? 5 : 0)
+    ))
+    loadPercentEl.textContent = `${percent}%`
+  }
+
+  function finishPreload() {
+    if (enteringAr || !targetDataReady || !engineReady || !modelReady || !sceneReady || !cameraHasVideo || renderedVideoFrames < 2) return
+    enteringAr = true
+    loadPercentEl.textContent = '100%'
+    // 先让摄像头画面至少完成两帧渲染，再揭开载入页。
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      preloader.classList.add('entering')
+      window.setTimeout(() => { preloader.hidden = true }, 1450)
+    }))
   }
 
   function syncCanvasSize() {
@@ -99,8 +128,7 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
       THREE.MathUtils.degToRad(MODEL_PLACEMENT.rz)
     )
     targetVisible = true
-    if (modelReady) setStatus('已识别图卡 · 模型已显示', 'live')
-    else showModelLoadingStatus()
+    setStatus('已识别图卡 · 模型已显示', 'live')
   }
 
   function advanceModelAnimation() {
@@ -138,43 +166,25 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
   }
 
   function loadModel() {
-    if (!window.THREE?.GLTFLoader) {
-      showError('GLTFLoader 未加载，请检查网络后重试')
-      return
-    }
-    const loader = new THREE.GLTFLoader()
-    showModelLoadingStatus()
-    loader.load(
-      MODEL_URL,
-      (gltf) => {
-        const model = gltf.scene
-        model.traverse((node) => {
-          if (!node.isMesh) return
-          node.frustumCulled = false
-          if (node.material) node.material.needsUpdate = true
-        })
-        window.CANINE_METALLIC_ENVIRONMENT.apply(model, metallicEnvironmentTarget.texture)
-        modelRoot.add(model)
-        if (gltf.animations.length) {
-          modelMixer = new THREE.AnimationMixer(model)
-          modelMixer.clipAction(gltf.animations[0]).play()
-          lastModelFrameTime = performance.now()
-        }
-        modelLoadPercent = 100
-        modelReady = true
-        if (targetVisible) setStatus('已识别图卡 · 模型已显示', 'live')
-        else if (cameraHasVideo) setStatus('摄像头已启动 · 请对准识别图', 'live')
-        else setStatus('模型已加载 · 正在启动摄像头…')
-      },
-      (progressEvent) => {
-        if (!progressEvent.total) return
-        const nextPercent = Math.min(99, Math.round(progressEvent.loaded / progressEvent.total * 100))
-        if (nextPercent === modelLoadPercent) return
-        modelLoadPercent = nextPercent
-        showModelLoadingStatus()
-      },
-      (error) => showError(new Error(`模型加载失败：${error?.message || MODEL_URL}`))
-    )
+    if (!window.THREE?.GLTFLoader) return Promise.reject(new Error('GLTFLoader 未加载，请检查网络后重试'))
+    return new Promise((resolve, reject) => {
+      new THREE.GLTFLoader().load(
+        MODEL_URL,
+        (gltf) => {
+          modelLoadPercent = 100
+          updateLoadingProgress()
+          resolve(gltf)
+        },
+        (progressEvent) => {
+          if (!progressEvent.total) return
+          const nextPercent = Math.min(99, Math.round(progressEvent.loaded / progressEvent.total * 100))
+          if (nextPercent === modelLoadPercent) return
+          modelLoadPercent = nextPercent
+          updateLoadingProgress()
+        },
+        (error) => reject(new Error(`模型加载失败：${error?.message || MODEL_URL}`))
+      )
+    })
   }
 
   const fullWindowCanvasModule = {
@@ -197,6 +207,10 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
     onRender: () => {
       advanceModelAnimation()
       smoothTargetPose()
+      if (cameraHasVideo && renderedVideoFrames < 2) {
+        renderedVideoFrames++
+        finishPreload()
+      }
     },
   }
 
@@ -221,14 +235,31 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
       }
       targetAnchor.add(modelRoot)
       scene.add(targetAnchor)
-      loadModel()
+      const model = preloadedGltf.scene
+      model.traverse((node) => {
+        if (!node.isMesh) return
+        node.frustumCulled = false
+        if (node.material) node.material.needsUpdate = true
+      })
+      window.CANINE_METALLIC_ENVIRONMENT.apply(model, metallicEnvironmentTarget.texture)
+      modelRoot.add(model)
+      if (preloadedGltf.animations.length) {
+        modelMixer = new THREE.AnimationMixer(model)
+        modelMixer.clipAction(preloadedGltf.animations[0]).play()
+        lastModelFrameTime = performance.now()
+      }
+      modelReady = true
+      sceneReady = true
+      updateLoadingProgress()
+      finishPreload()
     },
     onCameraStatusChange: ({status, reason}) => {
       if (status === 'requesting') setStatus('请允许浏览器使用摄像头…')
       else if (status === 'hasVideo') {
         cameraHasVideo = true
-        if (modelReady) setStatus('摄像头已启动 · 请对准识别图', 'live')
-        else showModelLoadingStatus()
+        setStatus('摄像头已启动 · 请对准识别图', 'live')
+        updateLoadingProgress()
+        finishPreload()
       }
       else if (status === 'failed') {
         const message = reason === 'DENY_CAMERA'
@@ -255,16 +286,37 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
     ],
   }
 
-  async function onXrLoaded() {
+  function waitForXr() {
+    if (window.XR8) return Promise.resolve()
+    return new Promise((resolve, reject) => {
+      const timeout = window.setTimeout(() => reject(new Error('AR 引擎加载超时，请检查网络后重试')), 30000)
+      window.addEventListener('xrloaded', () => {
+        window.clearTimeout(timeout)
+        resolve()
+      }, {once: true})
+    })
+  }
+
+  async function loadTargetData() {
+    const response = await fetch(TARGET_JSON)
+    if (!response.ok) throw new Error(`识别图数据读取失败（HTTP ${response.status}）`)
+    const targetJson = await response.json()
+    targetDataReady = true
+    updateLoadingProgress()
+    return targetJson
+  }
+
+  async function startApp() {
     if (xrStarted) return
     xrStarted = true
     try {
       if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) throw new Error('摄像头只能在 localhost 或 HTTPS 页面中使用')
       if (!window.THREE) throw new Error('Three.js 未加载，请检查网络后重试')
-      setStatus('正在读取识别图数据…')
-      const response = await fetch(TARGET_JSON)
-      if (!response.ok) throw new Error(`识别图数据读取失败（HTTP ${response.status}）`)
-      const targetJson = await response.json()
+      if (!window.CANINE_METALLIC_ENVIRONMENT) throw new Error('模型材质模块未加载，请检查网络后重试')
+      const [targetJson, gltf] = await Promise.all([loadTargetData(), loadModel(), waitForXr()])
+      preloadedGltf = gltf
+      engineReady = true
+      updateLoadingProgress()
       XR8.XrController.configure({disableWorldTracking: true, imageTargetData: [targetJson]})
       XR8.addCameraPipelineModules([
         fullWindowCanvasModule,
@@ -283,5 +335,6 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
   }
 
   retryButton.addEventListener('click', () => window.location.reload())
-  window.XR8 ? onXrLoaded() : window.addEventListener('xrloaded', onXrLoaded, {once: true})
+  loadRetryButton.addEventListener('click', () => window.location.reload())
+  startApp()
 })()

@@ -44,11 +44,17 @@ async function main() {
   let animationTime = 0
   const scene = new Group()
   const status = {textContent: ''}
+  const preloader = {hidden: false, classList: {add(value) { assert.equal(value, 'entering') }}}
   const elements = {
     canvas: {width: 0, height: 0},
     status,
     'status-dot': {classList: {toggle() {}}},
     retry: {addEventListener() {}},
+    preloader,
+    'load-percent': {textContent: ''},
+    'load-error': {hidden: true},
+    'load-error-text': {textContent: ''},
+    'load-retry': {addEventListener() {}},
   }
   const THREE = {
     Group, Vector3: Vector, Quaternion,
@@ -76,16 +82,19 @@ async function main() {
   const window = {
     XR8, THREE, isSecureContext: true, innerWidth: 640, innerHeight: 480,
     CANINE_METALLIC_ENVIRONMENT: {create: () => ({texture: {}, dispose() {}}), apply() {}},
-    addEventListener() {}, requestAnimationFrame() {}, location: {reload() {}},
+    addEventListener() {}, requestAnimationFrame() {}, setTimeout(callback) { callback() }, location: {reload() {}},
   }
   const context = {window, document: {getElementById: id => elements[id]}, XR8, THREE,
     navigator: {mediaDevices: {getUserMedia() {}}},
     fetch: async () => ({ok: true, json: async () => ({})}),
-    performance: {now: () => time}, console}
+    performance: {now: () => time}, requestAnimationFrame: callback => callback(), console}
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8'), context)
   await new Promise(resolve => setImmediate(resolve))
   assert.ok(trackingModule, 'tracking module should start')
   assert.ok(renderModule, 'render update module should start')
+  assert.equal(elements['load-percent'].textContent, '95%', 'model and target should load before camera starts')
+  trackingModule.onCameraStatusChange({status: 'hasVideo'})
+  assert.equal(preloader.hidden, false, 'loader should wait for rendered camera frames')
   const anchor = scene.children.find(child => child instanceof Group)
   const event = x => ({detail: {position: {x, y: 0, z: 0}, rotation: {x: 0, y: 0, z: 0, w: 1}, scaledWidth: 1, scaledHeight: 1}})
   const emit = (name, data) => trackingModule.listeners.find(l => l.event === name).process(data)
@@ -95,11 +104,14 @@ async function main() {
   time = 20
   emit('reality.imageupdated', event(10))
   renderModule.onRender()
+  assert.equal(preloader.hidden, false, 'loader should remain after one camera frame')
   const beforeLoss = anchor.position.x
   time = 30
   emit('reality.imagelost')
   time = 500
   renderModule.onRender()
+  assert.equal(elements['load-percent'].textContent, '100%')
+  assert.equal(preloader.hidden, true, 'loader should leave after two camera frames')
   assert.ok(Math.abs(animationTime - 0.5) < 1e-6, 'Breathing should advance by real elapsed time during tracking loss')
   assert.equal(anchor.visible, true, 'model should remain visible during the hold')
   assert.equal(anchor.position.x, beforeLoss, 'pose should freeze during loss')
