@@ -1,4 +1,6 @@
 ;(function () {
+  const MODEL_URL = 'https://canine-ar-models-1563892613.cos.ap-guangzhou.myqcloud.com/Masculine_Canine_CurrentPose_Breathing_20261216_232658.glb'
+  const MODEL_FALLBACK_URL = 'Masculine_Canine_CurrentPose_Breathing_20261216_232658.glb'
   const config = window.CANINE_PLACEMENT_CONFIG
   const canvas = document.getElementById('preview')
   const controls = document.getElementById('controls')
@@ -87,30 +89,39 @@
   }
 
   let modelMixer = null
-  new THREE.GLTFLoader().load(
-    'Masculine_Canine_CurrentPose_Breathing_20261216_232658.glb',
-    (gltf) => {
-      const model = gltf.scene
-      model.traverse((node) => {
-        if (node.isMesh) node.frustumCulled = false
-      })
-      window.CANINE_METALLIC_ENVIRONMENT.apply(model, metallicEnvironmentTarget.texture)
-      modelRoot.add(model)
-      if (gltf.animations.length) {
-        modelMixer = new THREE.AnimationMixer(model)
-        modelMixer.clipAction(gltf.animations[0]).play()
+  function loadPlacementModel(url, isFallback = false) {
+    new THREE.GLTFLoader().load(
+      url,
+      (gltf) => {
+        const model = gltf.scene
+        model.traverse((node) => {
+          if (node.isMesh) node.frustumCulled = false
+        })
+        window.CANINE_METALLIC_ENVIRONMENT.apply(model, metallicEnvironmentTarget.texture)
+        modelRoot.add(model)
+        if (gltf.animations.length) {
+          modelMixer = new THREE.AnimationMixer(model)
+          modelMixer.clipAction(gltf.animations[0]).play()
+        }
+        status.textContent = isFallback ? '模型加载完成（备用源）' : '模型加载完成'
+      },
+      (event) => {
+        if (!event.total) return
+        status.textContent = `${isFallback ? '正在加载备用模型' : '正在加载模型'}… ${Math.min(99, Math.round(event.loaded / event.total * 100))}%`
+      },
+      (error) => {
+        if (!isFallback) {
+          console.warn('COS 模型加载失败，改用 GitHub Pages 备用文件', error)
+          status.textContent = 'COS 模型加载失败，正在尝试备用文件…'
+          loadPlacementModel(MODEL_FALLBACK_URL, true)
+        } else {
+          console.error(error)
+          status.textContent = '模型加载失败：COS 与备用文件均不可用，请检查网络后刷新'
+        }
       }
-      status.textContent = '模型加载完成'
-    },
-    (event) => {
-      if (!event.total) return
-      status.textContent = `正在加载模型… ${Math.min(99, Math.round(event.loaded / event.total * 100))}%`
-    },
-    (error) => {
-      console.error(error)
-      status.textContent = '模型加载失败，请检查网络后刷新'
-    }
-  )
+    )
+  }
+  loadPlacementModel(MODEL_URL)
 
   const animationClock = new THREE.Clock()
   let orbit = {theta: 0, phi: 0.12, radius: 3.1}
