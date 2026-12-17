@@ -53,6 +53,7 @@ const shader = {fragmentShader: '#include <lights_fragment_maps>'}
 tattoo.onBeforeCompile(shader)
 assert.match(shader.fragmentShader, /smoothstep\(0\.15, 0\.8, metalnessFactor\)/)
 assert.match(shader.fragmentShader, /iblIrradiance \*= tattooReflectionMask/)
+assert.match(shader.fragmentShader, /radiance \+= max\(radiance - vec3\(0\.5\), vec3\(0\.0\)\) \* 0\.7/)
 assert.match(shader.fragmentShader, /radiance \*= tattooReflectionMask/)
 assert.equal(fur.envMap, undefined)
 assert.equal(fur.onBeforeCompile, undefined)

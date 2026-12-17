@@ -58,6 +58,8 @@
                 iblIrradiance *= tattooReflectionMask;
               #endif
               #ifdef RE_IndirectSpecular
+                // 只增强金属反射中的亮带，保留暗部亮度。
+                radiance += max(radiance - vec3(0.5), vec3(0.0)) * 0.7;
                 radiance *= tattooReflectionMask;
               #endif
             #endif`)
