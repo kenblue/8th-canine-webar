@@ -30,11 +30,16 @@ vm.runInNewContext(
 )
 
 const target = window.CANINE_METALLIC_ENVIRONMENT.create({})
-assert.equal(sourceTexture.width, 128)
-assert.equal(sourceTexture.height, 64)
-const luminance = sourceTexture.pixels.filter((_, index) => index % 4 === 0)
-assert.ok(Math.min(...luminance) >= 199, 'environment fill should stay bright in all directions')
-assert.ok(Math.max(...luminance) > 230, 'environment should have soft highlights')
+assert.equal(sourceTexture.width, 512)
+assert.equal(sourceTexture.height, 256)
+let darkest = 255
+let brightest = 0
+for (let i = 0; i < sourceTexture.pixels.length; i += 4) {
+  darkest = Math.min(darkest, sourceTexture.pixels[i])
+  brightest = Math.max(brightest, sourceTexture.pixels[i])
+}
+assert.ok(darkest >= 140, 'environment fill should keep metal visible from all angles')
+assert.ok(brightest - darkest >= 100, 'reflections should have enough contrast to move visibly')
 assert.equal(sourceTexture.disposed, true)
 
 const tattoo = {isMeshStandardMaterial: true, metalnessMap: {}, needsUpdate: false}
@@ -42,7 +47,13 @@ const fur = {isMeshStandardMaterial: true, metalnessMap: null, needsUpdate: fals
 const model = {traverse(callback) { callback({isMesh: true, material: [tattoo, fur]}) }}
 window.CANINE_METALLIC_ENVIRONMENT.apply(model, target.texture)
 assert.equal(tattoo.envMap, target.texture)
-assert.equal(tattoo.envMapIntensity, 1.35)
+assert.equal(tattoo.envMapIntensity, 1.7)
 assert.equal(tattoo.needsUpdate, true)
+const shader = {fragmentShader: '#include <lights_fragment_maps>'}
+tattoo.onBeforeCompile(shader)
+assert.match(shader.fragmentShader, /smoothstep\(0\.15, 0\.8, metalnessFactor\)/)
+assert.match(shader.fragmentShader, /iblIrradiance \*= tattooReflectionMask/)
+assert.match(shader.fragmentShader, /radiance \*= tattooReflectionMask/)
 assert.equal(fur.envMap, undefined)
+assert.equal(fur.onBeforeCompile, undefined)
 assert.equal(fur.needsUpdate, false)
