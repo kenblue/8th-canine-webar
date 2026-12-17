@@ -291,7 +291,7 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
   function waitForXr() {
     if (window.XR8) return Promise.resolve()
     return new Promise((resolve, reject) => {
-      const timeout = window.setTimeout(() => reject(new Error('AR 引擎加载超时，请检查网络后重试')), 30000)
+      const timeout = window.setTimeout(() => reject(new Error('AR 引擎加载超时，请检查网络后重试')), 60000)
       window.addEventListener('xrloaded', () => {
         window.clearTimeout(timeout)
         resolve()
