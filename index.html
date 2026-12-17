@@ -11,7 +11,9 @@
       * { box-sizing: border-box; }
       html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #000; }
       #preloader { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; overflow: hidden; color: #000; background: #fff; }
+      #load-content { display: flex; flex-direction: column; align-items: center; }
       #load-percent { position: relative; z-index: 1; font-size: clamp(64px, 18vw, 132px); font-weight: 900; line-height: 1; letter-spacing: -.07em; font-variant-numeric: tabular-nums; transform-origin: center; white-space: nowrap; }
+      #load-phrase { margin-top: 18px; padding: 0 18px; color: #000; font-family: "Microsoft YaHei", "PingFang SC", sans-serif; font-size: clamp(14px, 3.8vw, 18px); font-weight: 700; line-height: 1.5; text-align: center; }
       #load-error { position: absolute; right: 24px; bottom: max(32px, env(safe-area-inset-bottom)); left: 24px; z-index: 2; text-align: center; font-size: 15px; line-height: 1.5; }
       #load-retry { margin-top: 16px; padding: 10px 24px; border: 2px solid #000; border-radius: 8px; color: #000; background: #fff; font: inherit; font-weight: 700; }
       #preloader.entering { animation: loader-cover 1.4s ease-in forwards; }
@@ -51,9 +53,34 @@
   </head>
   <body>
     <div id="preloader" role="status" aria-live="polite" aria-label="正在加载 AR">
-      <div id="load-percent">0%</div>
+      <div id="load-content">
+        <div id="load-percent">0%</div>
+        <div id="load-phrase" aria-hidden="true">异世界通道连接中…</div>
+      </div>
       <div id="load-error" hidden><span id="load-error-text"></span><br /><button id="load-retry" type="button">重试</button></div>
     </div>
+    <script>
+      ;(function () {
+        const phrases = [
+          '异世界通道连接中…', '兽人召唤中…', '角色衣物删除中…',
+          '肌肉膨胀中...', '催眠中...', '肌肉松弛中...', '育肥中…',
+        ]
+        const phraseEl = document.getElementById('load-phrase')
+        let current = -1
+        function nextPhrase() {
+          current = current < 0
+            ? Math.floor(Math.random() * phrases.length)
+            : (current + 1 + Math.floor(Math.random() * (phrases.length - 1))) % phrases.length
+          phraseEl.textContent = phrases[current]
+        }
+        nextPhrase()
+        const timer = window.setInterval(nextPhrase, 2500)
+        window.CANINE_LOADING_PHRASES = {stop() {
+          window.clearInterval(timer)
+          phraseEl.hidden = true
+        }}
+      })()
+    </script>
     <canvas id="canvas" aria-label="AR 摄像头画面"></canvas>
     <div id="hearts" aria-hidden="true"></div>
     <button id="settings-gear" type="button" aria-label="切换界面，连续点击十次" aria-expanded="false">
@@ -79,7 +106,7 @@
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
     <script src="js/placement-config.js?v=3"></script>
     <script src="js/metallic-environment.js?v=3"></script>
-    <script src="js/app.js?v=8"></script>
+    <script src="js/app.js?v=9"></script>
     <script src="js/hearts.js?v=1"></script>
     <script src="js/ui-toggle.js?v=1"></script>
   </body>

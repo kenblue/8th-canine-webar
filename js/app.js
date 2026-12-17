@@ -52,6 +52,7 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
     console.error(error)
     setStatus(`错误：${message}`, 'error')
     retryButton.hidden = false
+    window.CANINE_LOADING_PHRASES?.stop()
     if (!preloader.hidden) {
       loadErrorTextEl.textContent = message
       loadErrorEl.hidden = false
@@ -73,6 +74,7 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
   function finishPreload() {
     if (enteringAr || !targetDataReady || !engineReady || !modelReady || !sceneReady || !cameraHasVideo || renderedVideoFrames < 2) return
     enteringAr = true
+    window.CANINE_LOADING_PHRASES?.stop()
     loadPercentEl.textContent = '100%'
     // 先让摄像头画面至少完成两帧渲染，再揭开载入页。
     requestAnimationFrame(() => requestAnimationFrame(() => {
