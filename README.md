@@ -20,8 +20,8 @@
 
 - `Masculine_Canine_CurrentPose_Breathing_20261216_232658.glb`：当前展示模型，播放内置的 `Breathing` 动画。
 - `js/metallic-environment.js`：按金属度贴图逐像素给纹身提供随视角变化的环境反射，毛发等非金属区域保持原有光照；场景没有新增点光源或方向光源。
-- `laylingwolfmanwithtank.png`：当前识别图原图，供打印或在另一屏幕展示。
-- `image-targets/laylingwolfmanwithtank.json` 及 `laylingwolfmanwithtank_*`：由 8th Wall Image Target CLI 生成的追踪数据。默认追踪图像中央的 3:4 区域，设置页也预览这个区域。
+- `namecard.png`：当前识别图原图，供打印或在另一屏幕展示。
+- `image-targets/namecard.json` 及 `namecard_*`：由 8th Wall Image Target CLI 生成的追踪数据。默认追踪图像中央的 3:4 区域，设置页也预览这个区域。
 - `external/xr/`：模板内置的 8th Wall Engine、许可证和第三方声明，请勿在发布时遗漏。
 
 页面从 jsDelivr 加载 Three.js r128 和同版本 GLTFLoader；8th Wall Engine 与目标追踪代码均为本地文件。

@@ -38,7 +38,7 @@
   const cardWidth = 3 / 4
   const targetSize = cardWidth
   let cardHeight = 1
-  const cardTexture = new THREE.TextureLoader().load('image-targets/laylingwolfmanwithtank_cropped.png', (texture) => {
+  const cardTexture = new THREE.TextureLoader().load('image-targets/namecard_cropped.png', (texture) => {
     cardHeight = cardWidth * texture.image.height / texture.image.width
     card.scale.set(cardWidth, cardHeight, 1)
     border.scale.set(cardWidth, cardHeight, 1)

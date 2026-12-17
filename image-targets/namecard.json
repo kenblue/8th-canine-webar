@@ -1,0 +1,23 @@
+{
+  "imagePath": "image-targets/namecard_luminance.png",
+  "metadata": null,
+  "name": "namecard",
+  "type": "PLANAR",
+  "properties": {
+    "left": 0,
+    "top": 163,
+    "width": 971,
+    "height": 1295,
+    "isRotated": false,
+    "originalWidth": 971,
+    "originalHeight": 1620
+  },
+  "resources": {
+    "originalImage": "namecard_original.png",
+    "croppedImage": "namecard_cropped.png",
+    "thumbnailImage": "namecard_thumbnail.png",
+    "luminanceImage": "namecard_luminance.png"
+  },
+  "created": 1797491326040,
+  "updated": 1797491326040
+}
