@@ -76,6 +76,8 @@
         const pendingFiles = new Map()
         const measuredProgress = new Map()
         let highestTotal = 0
+        let stage = '准备资源'
+        let stageStartedAt = Date.now()
         performance.setResourceTimingBufferSize?.(1000)
         const absoluteUrl = (url) => new URL(url, document.baseURI).href
         const fileName = (url) => decodeURIComponent(new URL(url).pathname.split('/').pop() || url)
@@ -89,7 +91,9 @@
           }
           highestTotal = Math.max(highestTotal, total)
           const active = Array.from(pendingFiles.keys())
-          currentFileEl.textContent = `当前下载：${active.length ? fileName(active[active.length - 1]) : '—'}`
+          currentFileEl.textContent = active.length
+            ? `当前下载：${fileName(active[active.length - 1])}`
+            : `当前阶段：${stage}（${Math.floor((Date.now() - stageStartedAt) / 1000)}秒）`
           trafficTotalEl.textContent = `累计下载约 ${(highestTotal / 1000000).toFixed(2)} MB`
         }
         function beginFile(url) {
@@ -122,6 +126,11 @@
         window.CANINE_LOADING_DISPLAY = {
           beginFile,
           endFile,
+          setStage(value) {
+            stage = value
+            stageStartedAt = Date.now()
+            updateTraffic()
+          },
           setProgress(url, loaded) {
             const key = absoluteUrl(url)
             measuredProgress.set(key, Math.max(measuredProgress.get(key) || 0, loaded || 0))
@@ -162,7 +171,7 @@
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
     <script src="js/placement-config.js?v=4"></script>
     <script src="js/metallic-environment.js?v=3"></script>
-    <script src="js/app.js?v=14"></script>
+    <script src="js/app.js?v=15"></script>
     <script src="js/hearts.js?v=1"></script>
     <script src="js/ui-toggle.js?v=2"></script>
   </body>

@@ -279,13 +279,18 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
       }
       modelReady = true
       sceneReady = true
+      window.CANINE_LOADING_DISPLAY?.setStage(cameraHasVideo ? '摄像头画面渲染' : '等待摄像头画面')
       updateLoadingProgress()
       finishPreload()
     },
     onCameraStatusChange: ({status, reason}) => {
-      if (status === 'requesting') setStatus('请允许浏览器使用摄像头…')
+      if (status === 'requesting') {
+        window.CANINE_LOADING_DISPLAY?.setStage('等待摄像头授权')
+        setStatus('请允许浏览器使用摄像头…')
+      }
       else if (status === 'hasVideo') {
         cameraHasVideo = true
+        window.CANINE_LOADING_DISPLAY?.setStage('摄像头画面渲染')
         setStatus('摄像头已启动 · 请对准识别图', 'live')
         updateLoadingProgress()
         finishPreload()
@@ -316,27 +321,36 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
   }
 
   function waitForXr() {
-    if (window.XR8) return Promise.resolve()
+    window.CANINE_LOADING_DISPLAY?.setStage('xr.js 初始化中')
+    if (window.XR8?.loadChunk) return Promise.resolve()
     const script = document.getElementById('xr-engine-script')
     if (script?.dataset.failed === 'true') return Promise.reject(new Error(`文件加载失败：${XR_CORE_URL}`))
     return new Promise((resolve, reject) => {
       let timeout
+      let poll
+      let settled = false
       const finish = (error) => {
+        if (settled) return
+        settled = true
         window.clearTimeout(timeout)
-        window.removeEventListener('xrloaded', onLoaded)
+        window.clearInterval(poll)
+        window.removeEventListener('xrloaded', checkReady)
         script?.removeEventListener('error', onError)
         if (error) reject(error)
         else resolve()
       }
-      const onLoaded = () => finish()
+      const checkReady = () => { if (window.XR8?.loadChunk) finish() }
       const onError = () => finish(new Error(`文件加载失败：${XR_CORE_URL}`))
-      window.addEventListener('xrloaded', onLoaded, {once: true})
+      window.addEventListener('xrloaded', checkReady)
       script?.addEventListener('error', onError, {once: true})
       timeout = window.setTimeout(() => finish(new Error(`文件加载超时：${XR_CORE_URL}（${script?.dataset.loaded === 'true' ? '初始化未完成' : '下载未完成'}）`)), 60000)
+      poll = window.setInterval(checkReady, 250)
+      checkReady()
     })
   }
 
   async function loadTrackingChunk() {
+    window.CANINE_LOADING_DISPLAY?.setStage('xr-tracking.js 处理中')
     const timeoutError = new Error(`文件加载超时：${XR_TRACKING_URL}`)
     let timeout
     const deadline = new Promise((_, reject) => {
@@ -344,6 +358,7 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
     })
     try {
       for (let attempt = 1; attempt <= 3; attempt++) {
+        if (attempt > 1) window.CANINE_LOADING_DISPLAY?.setStage(`xr-tracking.js 重试 ${attempt}/3`)
         const url = new URL(XR_TRACKING_URL, document.baseURI)
         if (attempt > 1) url.searchParams.set('retry', `${Date.now()}-${attempt}`)
         try {
@@ -387,6 +402,7 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
       const [targetJson, gltf] = await Promise.all([loadTargetData(), loadModel(), waitForXr().then(loadTrackingChunk)])
       preloadedGltf = gltf
       engineReady = true
+      window.CANINE_LOADING_DISPLAY?.setStage('启动摄像头')
       updateLoadingProgress()
       XR8.XrController.configure({disableWorldTracking: true, imageTargetData: [targetJson]})
       XR8.addCameraPipelineModules([
