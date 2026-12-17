@@ -42,6 +42,7 @@ async function main() {
   let trackingModule
   let renderModule
   let animationTime = 0
+  let chunkAttempts = 0
   const scene = new Group()
   const status = {textContent: ''}
   const preloader = {hidden: false, classList: {add(value) { assert.equal(value, 'entering') }}}
@@ -72,6 +73,12 @@ async function main() {
     GlTextureRenderer: {pipelineModule: () => ({})},
     XrController: {configure() {}, pipelineModule: () => ({})},
     XrConfig: {device: () => ({ANY: 'any'})},
+    loadChunk: async ({name, url}) => {
+      assert.equal(name, 'slam')
+      assert.ok(url.includes('xr-tracking.js'))
+      chunkAttempts++
+      if (chunkAttempts < 3) throw new Error('temporary network failure')
+    },
     addCameraPipelineModules(modules) {
       trackingModule = modules.find(m => m.name === 'canine-image-tracking')
       renderModule = modules.find(m => m.name === 'canine-render-update')
@@ -82,15 +89,16 @@ async function main() {
   const window = {
     XR8, THREE, isSecureContext: true, innerWidth: 640, innerHeight: 480,
     CANINE_METALLIC_ENVIRONMENT: {create: () => ({texture: {}, dispose() {}}), apply() {}},
-    addEventListener() {}, requestAnimationFrame() {}, setTimeout(callback) { callback() }, location: {reload() {}},
+    addEventListener() {}, requestAnimationFrame() {}, setTimeout(callback, ms) { if (ms < 2000) callback(); return 1 }, clearTimeout() {}, location: {reload() {}},
   }
-  const context = {window, document: {getElementById: id => elements[id]}, XR8, THREE,
+  const context = {window, document: {getElementById: id => elements[id], baseURI: 'https://example.com/'}, XR8, THREE, URL,
     navigator: {mediaDevices: {getUserMedia() {}}},
     fetch: async () => ({ok: true, json: async () => ({})}),
     performance: {now: () => time}, requestAnimationFrame: callback => callback(), console}
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8'), context)
   await new Promise(resolve => setImmediate(resolve))
   assert.ok(trackingModule, 'tracking module should start')
+  assert.equal(chunkAttempts, 3, 'tracking file should retry after download failures')
   assert.ok(renderModule, 'render update module should start')
   assert.equal(elements['load-percent'].textContent, '95%', 'model and target should load before camera starts')
   trackingModule.onCameraStatusChange({status: 'hasVideo'})

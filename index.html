@@ -100,13 +100,13 @@
         <a class="target-link" href="./namecard.png" target="_blank" rel="noreferrer">打开识别图</a>
       </div>
     </section>
-    <!-- “slam” 是兼容名称，实际加载本地的 xr-tracking.js 图像追踪模块。 -->
-    <script src="external/xr/xr.js" async data-preload-chunks="slam"></script>
+    <!-- 追踪模块由 app.js 单独加载，以便明确报告失败的文件并重试。 -->
+    <script id="xr-engine-script" src="external/xr/xr.js" async onload="this.dataset.loaded='true'" onerror="this.dataset.failed='true'"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
     <script src="js/placement-config.js?v=3"></script>
     <script src="js/metallic-environment.js?v=3"></script>
-    <script src="js/app.js?v=10"></script>
+    <script src="js/app.js?v=11"></script>
     <script src="js/hearts.js?v=1"></script>
     <script src="js/ui-toggle.js?v=1"></script>
   </body>

@@ -1,5 +1,7 @@
 const TARGET_JSON = 'image-targets/namecard.json'
 const MODEL_URL = 'Masculine_Canine_CurrentPose_Breathing_20261216_232658.glb'
+const XR_CORE_URL = 'external/xr/xr.js'
+const XR_TRACKING_URL = 'external/xr/xr-tracking.js'
 const POSE_SMOOTHING = {
   positionResponse: 14,
   rotationResponse: 9,
@@ -168,7 +170,7 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
   }
 
   function loadModel() {
-    if (!window.THREE?.GLTFLoader) return Promise.reject(new Error('GLTFLoader 未加载，请检查网络后重试'))
+    if (!window.THREE?.GLTFLoader) return Promise.reject(new Error('文件加载失败：https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js'))
     return new Promise((resolve, reject) => {
       new THREE.GLTFLoader().load(
         MODEL_URL,
@@ -184,7 +186,7 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
           modelLoadPercent = nextPercent
           updateLoadingProgress()
         },
-        (error) => reject(new Error(`模型加载失败：${error?.message || MODEL_URL}`))
+        (error) => reject(new Error(`文件加载失败：${MODEL_URL}（${error?.message || '下载或解析失败'}）`))
       )
     })
   }
@@ -290,19 +292,58 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
 
   function waitForXr() {
     if (window.XR8) return Promise.resolve()
+    const script = document.getElementById('xr-engine-script')
+    if (script?.dataset.failed === 'true') return Promise.reject(new Error(`文件加载失败：${XR_CORE_URL}`))
     return new Promise((resolve, reject) => {
-      const timeout = window.setTimeout(() => reject(new Error('AR 引擎加载超时，请检查网络后重试')), 60000)
-      window.addEventListener('xrloaded', () => {
+      let timeout
+      const finish = (error) => {
         window.clearTimeout(timeout)
-        resolve()
-      }, {once: true})
+        window.removeEventListener('xrloaded', onLoaded)
+        script?.removeEventListener('error', onError)
+        if (error) reject(error)
+        else resolve()
+      }
+      const onLoaded = () => finish()
+      const onError = () => finish(new Error(`文件加载失败：${XR_CORE_URL}`))
+      window.addEventListener('xrloaded', onLoaded, {once: true})
+      script?.addEventListener('error', onError, {once: true})
+      timeout = window.setTimeout(() => finish(new Error(`文件加载超时：${XR_CORE_URL}（${script?.dataset.loaded === 'true' ? '初始化未完成' : '下载未完成'}）`)), 60000)
     })
   }
 
+  async function loadTrackingChunk() {
+    const timeoutError = new Error(`文件加载超时：${XR_TRACKING_URL}`)
+    let timeout
+    const deadline = new Promise((_, reject) => {
+      timeout = window.setTimeout(() => reject(timeoutError), 60000)
+    })
+    try {
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        const url = new URL(XR_TRACKING_URL, document.baseURI)
+        if (attempt > 1) url.searchParams.set('retry', `${Date.now()}-${attempt}`)
+        try {
+          await Promise.race([XR8.loadChunk({name: 'slam', url: url.href}), deadline])
+          if (!XR8.XrController) throw new Error('追踪模块初始化未完成')
+          return
+        } catch (error) {
+          if (error === timeoutError) throw error
+          if (attempt === 3) throw new Error(`文件加载失败：${XR_TRACKING_URL}（已重试 3 次；${error?.message || error}）`)
+        }
+      }
+    } finally {
+      window.clearTimeout(timeout)
+    }
+  }
+
   async function loadTargetData() {
-    const response = await fetch(TARGET_JSON)
-    if (!response.ok) throw new Error(`识别图数据读取失败（HTTP ${response.status}）`)
-    const targetJson = await response.json()
+    let targetJson
+    try {
+      const response = await fetch(TARGET_JSON)
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      targetJson = await response.json()
+    } catch (error) {
+      throw new Error(`文件加载失败：${TARGET_JSON}（${error?.message || error}）`)
+    }
     targetDataReady = true
     updateLoadingProgress()
     return targetJson
@@ -313,9 +354,9 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
     xrStarted = true
     try {
       if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) throw new Error('摄像头只能在 localhost 或 HTTPS 页面中使用')
-      if (!window.THREE) throw new Error('Three.js 未加载，请检查网络后重试')
-      if (!window.CANINE_METALLIC_ENVIRONMENT) throw new Error('模型材质模块未加载，请检查网络后重试')
-      const [targetJson, gltf] = await Promise.all([loadTargetData(), loadModel(), waitForXr()])
+      if (!window.THREE) throw new Error('文件加载失败：https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js')
+      if (!window.CANINE_METALLIC_ENVIRONMENT) throw new Error('文件加载失败：js/metallic-environment.js')
+      const [targetJson, gltf] = await Promise.all([loadTargetData(), loadModel(), waitForXr().then(loadTrackingChunk)])
       preloadedGltf = gltf
       engineReady = true
       updateLoadingProgress()
