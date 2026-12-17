@@ -54,7 +54,7 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
     console.error(error)
     setStatus(`错误：${message}`, 'error')
     retryButton.hidden = false
-    window.CANINE_LOADING_PHRASES?.stop()
+    window.CANINE_LOADING_DISPLAY?.stop()
     if (!preloader.hidden) {
       loadErrorTextEl.textContent = message
       loadErrorEl.hidden = false
@@ -76,7 +76,7 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
   function finishPreload() {
     if (enteringAr || !targetDataReady || !engineReady || !modelReady || !sceneReady || !cameraHasVideo || renderedVideoFrames < 2) return
     enteringAr = true
-    window.CANINE_LOADING_PHRASES?.stop()
+    window.CANINE_LOADING_DISPLAY?.stop()
     loadPercentEl.textContent = '100%'
     // 先让摄像头画面至少完成两帧渲染，再揭开载入页。
     requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -171,22 +171,28 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
 
   function loadModel() {
     if (!window.THREE?.GLTFLoader) return Promise.reject(new Error('文件加载失败：https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js'))
+    window.CANINE_LOADING_DISPLAY?.beginFile(MODEL_URL)
     return new Promise((resolve, reject) => {
       new THREE.GLTFLoader().load(
         MODEL_URL,
         (gltf) => {
+          window.CANINE_LOADING_DISPLAY?.endFile(MODEL_URL)
           modelLoadPercent = 100
           updateLoadingProgress()
           resolve(gltf)
         },
         (progressEvent) => {
+          window.CANINE_LOADING_DISPLAY?.setProgress(MODEL_URL, progressEvent.loaded)
           if (!progressEvent.total) return
           const nextPercent = Math.min(99, Math.round(progressEvent.loaded / progressEvent.total * 100))
           if (nextPercent === modelLoadPercent) return
           modelLoadPercent = nextPercent
           updateLoadingProgress()
         },
-        (error) => reject(new Error(`文件加载失败：${MODEL_URL}（${error?.message || '下载或解析失败'}）`))
+        (error) => {
+          window.CANINE_LOADING_DISPLAY?.endFile(MODEL_URL)
+          reject(new Error(`文件加载失败：${MODEL_URL}（${error?.message || '下载或解析失败'}）`))
+        }
       )
     })
   }
@@ -337,12 +343,15 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
 
   async function loadTargetData() {
     let targetJson
+    window.CANINE_LOADING_DISPLAY?.beginFile(TARGET_JSON)
     try {
       const response = await fetch(TARGET_JSON)
       if (!response.ok) throw new Error(`HTTP ${response.status}`)
       targetJson = await response.json()
     } catch (error) {
       throw new Error(`文件加载失败：${TARGET_JSON}（${error?.message || error}）`)
+    } finally {
+      window.CANINE_LOADING_DISPLAY?.endFile(TARGET_JSON)
     }
     targetDataReady = true
     updateLoadingProgress()

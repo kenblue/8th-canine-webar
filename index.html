@@ -14,6 +14,8 @@
       #load-content { display: flex; flex-direction: column; align-items: center; }
       #load-percent { position: relative; z-index: 1; font-size: clamp(64px, 18vw, 132px); font-weight: 900; line-height: 1; letter-spacing: -.07em; font-variant-numeric: tabular-nums; transform-origin: center; white-space: nowrap; }
       #load-phrase { margin-top: 18px; padding: 0 18px; color: #000; font-family: "Microsoft YaHei", "PingFang SC", sans-serif; font-size: clamp(14px, 3.8vw, 18px); font-weight: 700; line-height: 1.5; text-align: center; }
+      #load-traffic { position: absolute; bottom: max(16px, env(safe-area-inset-bottom)); left: max(16px, env(safe-area-inset-left)); max-width: calc(100vw - 32px); color: #000; font-family: "Microsoft YaHei", "PingFang SC", sans-serif; font-size: 12px; font-weight: 600; line-height: 1.5; }
+      #load-current-file { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       #load-error { position: absolute; right: 24px; bottom: max(32px, env(safe-area-inset-bottom)); left: 24px; z-index: 2; text-align: center; font-size: 15px; line-height: 1.5; }
       #load-retry { margin-top: 16px; padding: 10px 24px; border: 2px solid #000; border-radius: 8px; color: #000; background: #fff; font: inherit; font-weight: 700; }
       #preloader.entering { animation: loader-cover 1.4s ease-in forwards; }
@@ -58,6 +60,7 @@
         <div id="load-percent">0%</div>
         <div id="load-phrase" aria-hidden="true">异世界通道连接中…</div>
       </div>
+      <div id="load-traffic" aria-hidden="true"><div id="load-current-file">当前下载：—</div><div id="load-traffic-total">累计下载约 0.00 MB</div></div>
       <div id="load-error" hidden><span id="load-error-text"></span><br /><button id="load-retry" type="button">重试</button></div>
     </div>
     <script>
@@ -67,6 +70,45 @@
           '肌肉膨胀中...', '催眠中...', '肌肉松弛中...', '育肥中…',
         ]
         const phraseEl = document.getElementById('load-phrase')
+        const trafficEl = document.getElementById('load-traffic')
+        const currentFileEl = document.getElementById('load-current-file')
+        const trafficTotalEl = document.getElementById('load-traffic-total')
+        const pendingFiles = new Map()
+        const measuredProgress = new Map()
+        let highestTotal = 0
+        performance.setResourceTimingBufferSize?.(1000)
+        const absoluteUrl = (url) => new URL(url, document.baseURI).href
+        const fileName = (url) => decodeURIComponent(new URL(url).pathname.split('/').pop() || url)
+        function updateTraffic() {
+          const resources = performance.getEntriesByType('resource')
+          const navigation = performance.getEntriesByType('navigation')[0]
+          let total = (navigation && navigation.transferSize) || 0
+          for (const resource of resources) total += resource.transferSize || 0
+          for (const [url, bytes] of measuredProgress) {
+            if (!resources.some((resource) => resource.name === url && resource.transferSize > 0)) total += bytes
+          }
+          highestTotal = Math.max(highestTotal, total)
+          const active = Array.from(pendingFiles.keys())
+          currentFileEl.textContent = `当前下载：${active.length ? fileName(active[active.length - 1]) : '—'}`
+          trafficTotalEl.textContent = `累计下载约 ${(highestTotal / 1000000).toFixed(2)} MB`
+        }
+        function beginFile(url) {
+          pendingFiles.set(absoluteUrl(url), true)
+          updateTraffic()
+        }
+        function endFile(url) {
+          pendingFiles.delete(absoluteUrl(url))
+          updateTraffic()
+        }
+        const scriptObserver = new MutationObserver((records) => {
+          for (const record of records) for (const node of record.addedNodes) {
+            if (node.nodeName !== 'SCRIPT' || !node.src) continue
+            beginFile(node.src)
+            node.addEventListener('load', () => endFile(node.src), {once: true})
+            node.addEventListener('error', () => endFile(node.src), {once: true})
+          }
+        })
+        scriptObserver.observe(document.documentElement, {childList: true, subtree: true})
         let current = -1
         function nextPhrase() {
           current = current < 0
@@ -76,10 +118,23 @@
         }
         nextPhrase()
         const timer = window.setInterval(nextPhrase, 2500)
-        window.CANINE_LOADING_PHRASES = {stop() {
-          window.clearInterval(timer)
-          phraseEl.hidden = true
-        }}
+        const trafficTimer = window.setInterval(updateTraffic, 350)
+        window.CANINE_LOADING_DISPLAY = {
+          beginFile,
+          endFile,
+          setProgress(url, loaded) {
+            const key = absoluteUrl(url)
+            measuredProgress.set(key, Math.max(measuredProgress.get(key) || 0, loaded || 0))
+            updateTraffic()
+          },
+          stop() {
+            window.clearInterval(timer)
+            window.clearInterval(trafficTimer)
+            scriptObserver.disconnect()
+            phraseEl.hidden = true
+            trafficEl.hidden = true
+          },
+        }
       })()
     </script>
     <canvas id="canvas" aria-label="AR 摄像头画面"></canvas>
@@ -107,7 +162,7 @@
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
     <script src="js/placement-config.js?v=3"></script>
     <script src="js/metallic-environment.js?v=3"></script>
-    <script src="js/app.js?v=11"></script>
+    <script src="js/app.js?v=12"></script>
     <script src="js/hearts.js?v=1"></script>
     <script src="js/ui-toggle.js?v=2"></script>
   </body>
