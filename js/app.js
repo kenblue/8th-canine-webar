@@ -1,5 +1,6 @@
 const TARGET_JSON = 'image-targets/namecard.json'
-const MODEL_URL = 'Masculine_Canine_CurrentPose_Breathing_20261216_232658.glb'
+const MODEL_URL = 'https://canine-ar-models-1563892613.cos.ap-guangzhou.myqcloud.com/Masculine_Canine_CurrentPose_Breathing_20261216_232658.glb'
+const MODEL_FALLBACK_URL = 'Masculine_Canine_CurrentPose_Breathing_20261216_232658.glb'
 const XR_CORE_URL = 'external/xr/xr.js'
 const XR_TRACKING_URL = 'external/xr/xr-tracking.js'
 const POSE_SMOOTHING = {
@@ -169,32 +170,50 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
     modelRoot.scale.setScalar(smoothedModelScale)
   }
 
-  function loadModel() {
-    if (!window.THREE?.GLTFLoader) return Promise.reject(new Error('文件加载失败：https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js'))
-    window.CANINE_LOADING_DISPLAY?.beginFile(MODEL_URL)
+  function loadModelFrom(url) {
+    window.CANINE_LOADING_DISPLAY?.beginFile(url)
     return new Promise((resolve, reject) => {
-      new THREE.GLTFLoader().load(
-        MODEL_URL,
-        (gltf) => {
-          window.CANINE_LOADING_DISPLAY?.endFile(MODEL_URL)
-          modelLoadPercent = 100
-          updateLoadingProgress()
-          resolve(gltf)
-        },
-        (progressEvent) => {
-          window.CANINE_LOADING_DISPLAY?.setProgress(MODEL_URL, progressEvent.loaded)
-          if (!progressEvent.total) return
-          const nextPercent = Math.min(99, Math.round(progressEvent.loaded / progressEvent.total * 100))
-          if (nextPercent === modelLoadPercent) return
-          modelLoadPercent = nextPercent
-          updateLoadingProgress()
-        },
-        (error) => {
-          window.CANINE_LOADING_DISPLAY?.endFile(MODEL_URL)
-          reject(new Error(`文件加载失败：${MODEL_URL}（${error?.message || '下载或解析失败'}）`))
-        }
-      )
+      try {
+        new THREE.GLTFLoader().load(
+          url,
+          (gltf) => {
+            window.CANINE_LOADING_DISPLAY?.endFile(url)
+            modelLoadPercent = 100
+            updateLoadingProgress()
+            resolve(gltf)
+          },
+          (progressEvent) => {
+            window.CANINE_LOADING_DISPLAY?.setProgress(url, progressEvent.loaded)
+            if (!progressEvent.total) return
+            const nextPercent = Math.min(99, Math.round(progressEvent.loaded / progressEvent.total * 100))
+            if (nextPercent === modelLoadPercent) return
+            modelLoadPercent = nextPercent
+            updateLoadingProgress()
+          },
+          (error) => {
+            window.CANINE_LOADING_DISPLAY?.endFile(url)
+            reject(error)
+          }
+        )
+      } catch (error) {
+        window.CANINE_LOADING_DISPLAY?.endFile(url)
+        reject(error)
+      }
     })
+  }
+
+  async function loadModel() {
+    if (!window.THREE?.GLTFLoader) throw new Error('文件加载失败：https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js')
+    try {
+      return await loadModelFrom(MODEL_URL)
+    } catch (cosError) {
+      console.warn('COS 模型加载失败，改用 GitHub Pages 备用文件', cosError)
+      try {
+        return await loadModelFrom(MODEL_FALLBACK_URL)
+      } catch (fallbackError) {
+        throw new Error(`文件加载失败：${MODEL_URL}（${cosError?.message || cosError}）；备用文件 ${MODEL_FALLBACK_URL}（${fallbackError?.message || fallbackError}）`)
+      }
+    }
   }
 
   const fullWindowCanvasModule = {
