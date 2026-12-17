@@ -43,6 +43,7 @@ async function main() {
   let renderModule
   let animationTime = 0
   let chunkAttempts = 0
+  const promptEvents = []
   const scene = new Group()
   const status = {textContent: ''}
   const preloader = {hidden: false, classList: {add(value) { assert.equal(value, 'entering') }}}
@@ -89,6 +90,11 @@ async function main() {
   const window = {
     XR8, THREE, isSecureContext: true, innerWidth: 640, innerHeight: 480,
     CANINE_METALLIC_ENVIRONMENT: {create: () => ({texture: {}, dispose() {}}), apply() {}},
+    CANINE_SCAN_PROMPT: {
+      start: () => promptEvents.push('start'),
+      found: () => promptEvents.push('found'),
+      lost: () => promptEvents.push('lost'),
+    },
     addEventListener() {}, requestAnimationFrame() {}, setTimeout(callback, ms) { if (ms < 2000) callback(); return 1 }, clearTimeout() {}, location: {reload() {}},
   }
   const context = {window, document: {getElementById: id => elements[id], baseURI: 'https://example.com/'}, XR8, THREE, URL,
@@ -108,6 +114,7 @@ async function main() {
   const emit = (name, data) => trackingModule.listeners.find(l => l.event === name).process(data)
 
   emit('reality.imagefound', event(0))
+  assert.equal(promptEvents.at(-1), 'found')
   assert.equal(anchor.visible, true)
   time = 20
   emit('reality.imageupdated', event(10))
@@ -116,10 +123,12 @@ async function main() {
   const beforeLoss = anchor.position.x
   time = 30
   emit('reality.imagelost')
+  assert.equal(promptEvents.at(-1), 'lost')
   time = 500
   renderModule.onRender()
   assert.equal(elements['load-percent'].textContent, '100%')
   assert.equal(preloader.hidden, true, 'loader should leave after two camera frames')
+  assert.ok(promptEvents.includes('start'), 'prompt countdown should start when AR becomes visible')
   assert.ok(Math.abs(animationTime - 0.5) < 1e-6, 'Breathing should advance by real elapsed time during tracking loss')
   assert.equal(anchor.visible, true, 'model should remain visible during the hold')
   assert.equal(anchor.position.x, beforeLoss, 'pose should freeze during loss')

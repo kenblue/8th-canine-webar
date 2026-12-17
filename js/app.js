@@ -82,7 +82,10 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
     // 先让摄像头画面至少完成两帧渲染，再揭开载入页。
     requestAnimationFrame(() => requestAnimationFrame(() => {
       preloader.classList.add('entering')
-      window.setTimeout(() => { preloader.hidden = true }, 1450)
+      window.setTimeout(() => {
+        preloader.hidden = true
+        window.CANINE_SCAN_PROMPT?.start()
+      }, 1450)
     }))
   }
 
@@ -133,6 +136,7 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
       THREE.MathUtils.degToRad(MODEL_PLACEMENT.rz)
     )
     targetVisible = true
+    window.CANINE_SCAN_PROMPT?.found()
     setStatus('已识别图卡 · 模型已显示', 'live')
   }
 
@@ -315,6 +319,7 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
         if (!targetVisible) return
         targetVisible = false
         targetLostAt = performance.now()
+        window.CANINE_SCAN_PROMPT?.lost()
         setStatus('暂时丢失识别图 · 保留模型 1 秒', 'live')
       }},
     ],
