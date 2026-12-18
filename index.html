@@ -170,13 +170,13 @@
       </div>
     </section>
     <!-- 追踪模块由 app.js 单独加载，以便明确报告失败的文件并重试。 -->
-    <script id="xr-engine-script" src="external/xr/xr.js" async onload="this.dataset.loaded='true'" onerror="this.dataset.failed='true'"></script>
+    <script id="xr-engine-script" src="https://canine-ar-models-1563892613.cos.ap-guangzhou.myqcloud.com/xr.js" async onload="this.dataset.loaded='true'" onerror="if (this.dataset.fallback) this.dataset.failed='true'; else { this.dataset.fallback='true'; this.src='external/xr/xr.js' }"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
     <script src="js/placement-config.js?v=4"></script>
     <script src="js/metallic-environment.js?v=3"></script>
     <script src="js/scan-prompt.js?v=1"></script>
-    <script src="js/app.js?v=16"></script>
+    <script src="js/app.js?v=18"></script>
     <script src="js/hearts.js?v=1"></script>
     <script src="js/ui-toggle.js?v=2"></script>
   </body>

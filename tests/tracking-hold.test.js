@@ -43,6 +43,7 @@ async function main() {
   let renderModule
   let animationTime = 0
   let chunkAttempts = 0
+  const chunkUrls = []
   const promptEvents = []
   const scene = new Group()
   const status = {textContent: ''}
@@ -78,7 +79,8 @@ async function main() {
       assert.equal(name, 'slam')
       assert.ok(url.includes('xr-tracking.js'))
       chunkAttempts++
-      if (chunkAttempts < 3) throw new Error('temporary network failure')
+      chunkUrls.push(url)
+      if (chunkAttempts === 1) throw new Error('temporary COS failure')
     },
     addCameraPipelineModules(modules) {
       trackingModule = modules.find(m => m.name === 'canine-image-tracking')
@@ -104,7 +106,9 @@ async function main() {
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8'), context)
   await new Promise(resolve => setImmediate(resolve))
   assert.ok(trackingModule, 'tracking module should start')
-  assert.equal(chunkAttempts, 3, 'tracking file should retry after download failures')
+  assert.equal(chunkAttempts, 2, 'tracking should fall back after a COS failure')
+  assert.match(chunkUrls[0], /myqcloud\.com\/xr-tracking\.js$/)
+  assert.match(chunkUrls[1], /example\.com\/external\/xr\/xr-tracking\.js$/)
   assert.ok(renderModule, 'render update module should start')
   assert.equal(elements['load-percent'].textContent, '95%', 'model and target should load before camera starts')
   trackingModule.onCameraStatusChange({status: 'hasVideo'})

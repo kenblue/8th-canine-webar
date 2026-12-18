@@ -2,7 +2,9 @@ const TARGET_JSON = 'image-targets/namecard.json'
 const MODEL_URL = 'https://canine-ar-models-1563892613.cos.ap-guangzhou.myqcloud.com/Masculine_Canine_CurrentPose_Breathing_20261216_232658.glb'
 const MODEL_FALLBACK_URL = 'Masculine_Canine_CurrentPose_Breathing_20261216_232658.glb'
 const XR_CORE_URL = 'external/xr/xr.js'
+const XR_CORE_COS_URL = 'https://canine-ar-models-1563892613.cos.ap-guangzhou.myqcloud.com/xr.js'
 const XR_TRACKING_URL = 'external/xr/xr-tracking.js'
+const XR_TRACKING_COS_URL = 'https://canine-ar-models-1563892613.cos.ap-guangzhou.myqcloud.com/xr-tracking.js'
 const POSE_SMOOTHING = {
   positionResponse: 14,
   rotationResponse: 9,
@@ -326,53 +328,73 @@ const MODEL_PLACEMENT = window.CANINE_PLACEMENT_CONFIG?.read() || {
   }
 
   function waitForXr() {
-    window.CANINE_LOADING_DISPLAY?.setStage('xr.js 初始化中')
-    if (window.XR8?.loadChunk) return Promise.resolve()
     const script = document.getElementById('xr-engine-script')
-    if (script?.dataset.failed === 'true') return Promise.reject(new Error(`文件加载失败：${XR_CORE_URL}`))
+    window.CANINE_LOADING_DISPLAY?.setStage(script?.dataset.fallback === 'true' ? 'xr.js GitHub 备用下载中' : 'xr.js 腾讯 COS 下载或初始化中')
+    if (window.XR8?.loadChunk) return Promise.resolve()
+    if (script?.dataset.failed === 'true') return Promise.reject(new Error(`文件加载失败：${XR_CORE_COS_URL}；备用文件 ${XR_CORE_URL}`))
     return new Promise((resolve, reject) => {
       let timeout
       let poll
+      let fallbackTimer
       let settled = false
       const finish = (error) => {
         if (settled) return
         settled = true
         window.clearTimeout(timeout)
         window.clearInterval(poll)
+        window.clearTimeout(fallbackTimer)
         window.removeEventListener('xrloaded', checkReady)
         script?.removeEventListener('error', onError)
         if (error) reject(error)
         else resolve()
       }
       const checkReady = () => { if (window.XR8?.loadChunk) finish() }
-      const onError = () => finish(new Error(`文件加载失败：${XR_CORE_URL}`))
+      const onError = () => {
+        if (script?.dataset.failed === 'true') finish(new Error(`文件加载失败：${XR_CORE_COS_URL}；备用文件 ${XR_CORE_URL}`))
+        else window.CANINE_LOADING_DISPLAY?.setStage('xr.js GitHub 备用下载中')
+      }
       window.addEventListener('xrloaded', checkReady)
-      script?.addEventListener('error', onError, {once: true})
-      timeout = window.setTimeout(() => finish(new Error(`文件加载超时：${XR_CORE_URL}（${script?.dataset.loaded === 'true' ? '初始化未完成' : '下载未完成'}）`)), 60000)
+      script?.addEventListener('error', onError)
+      fallbackTimer = window.setTimeout(() => {
+        if (window.XR8?.loadChunk || script?.dataset.fallback === 'true') return
+        script.dataset.fallback = 'true'
+        script.src = XR_CORE_URL
+        window.CANINE_LOADING_DISPLAY?.setStage('xr.js GitHub 备用下载中')
+      }, 30000)
+      timeout = window.setTimeout(() => finish(new Error(`文件加载超时：${XR_CORE_COS_URL}；备用文件 ${XR_CORE_URL}（${script?.dataset.loaded === 'true' ? '初始化未完成' : '下载未完成'}）`)), 60000)
       poll = window.setInterval(checkReady, 250)
       checkReady()
     })
   }
 
   async function loadTrackingChunk() {
-    window.CANINE_LOADING_DISPLAY?.setStage('xr-tracking.js 处理中')
     const timeoutError = new Error(`文件加载超时：${XR_TRACKING_URL}`)
     let timeout
     const deadline = new Promise((_, reject) => {
       timeout = window.setTimeout(() => reject(timeoutError), 60000)
     })
+    const sources = [XR_TRACKING_COS_URL, XR_TRACKING_URL]
+    const errors = []
     try {
-      for (let attempt = 1; attempt <= 3; attempt++) {
-        if (attempt > 1) window.CANINE_LOADING_DISPLAY?.setStage(`xr-tracking.js 重试 ${attempt}/3`)
-        const url = new URL(XR_TRACKING_URL, document.baseURI)
-        if (attempt > 1) url.searchParams.set('retry', `${Date.now()}-${attempt}`)
+      for (const [index, source] of sources.entries()) {
+        const label = index === 0 ? '腾讯 COS' : 'GitHub 备用'
+        window.CANINE_LOADING_DISPLAY?.setStage(`xr-tracking.js ${label}处理中`)
+        let sourceTimeout
+        const sourceDeadline = index === 0
+          ? new Promise((_, reject) => {
+              sourceTimeout = window.setTimeout(() => reject(new Error('腾讯 COS 等待超过 30 秒')), 30000)
+            })
+          : deadline
         try {
-          await Promise.race([XR8.loadChunk({name: 'slam', url: url.href}), deadline])
+          await Promise.race([XR8.loadChunk({name: 'slam', url: new URL(source, document.baseURI).href}), deadline, sourceDeadline])
           if (!XR8.XrController) throw new Error('追踪模块初始化未完成')
           return
         } catch (error) {
           if (error === timeoutError) throw error
-          if (attempt === 3) throw new Error(`文件加载失败：${XR_TRACKING_URL}（已重试 3 次；${error?.message || error}）`)
+          errors.push(`${label}：${error?.message || error}`)
+          if (index === sources.length - 1) throw new Error(`文件加载失败：${XR_TRACKING_COS_URL}；备用文件 ${XR_TRACKING_URL}（${errors.join('；')}）`)
+        } finally {
+          window.clearTimeout(sourceTimeout)
         }
       }
     } finally {
